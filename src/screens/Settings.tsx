@@ -247,6 +247,14 @@ export function Settings() {
               <Chevron />
             </Link>
           </div>
+
+          {/* Privacy page, 2026-11-26: needed before Cloudflare Workers AI drafts. A static page, not a hash route. */}
+          <div className="tile how">
+            <a className="row-link" href={`${import.meta.env.BASE_URL}privacy.html`}>
+              Privacy
+              <Chevron />
+            </a>
+          </div>
         </div>
       </main>
 

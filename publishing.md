@@ -112,6 +112,13 @@ The researcher read the Safari 26.0, 27.0, 27.1 and 27.2 release posts (Sept 202
 - **What leaves the phone:** only the push address and the next time cards will be due, sent after each session or saved card. Never card text, deck names or counts.
 - **No icon number:** on iPhone it would go stale while Nigiri is closed, unless the sender updates it. It's on the 1.1 list.
 
+## Privacy page
+
+_Added 2026-11-26, the user's request, so Nigiri can use Cloudflare Workers AI for AI drafts ([v2-plan.md §2](v2-plan.md))._
+- **Where:** `public/privacy.html`, a plain static page served at `/nigiri/privacy.html`, linked from Settings → Privacy. It works without the app's code, so it can be given as the app's privacy policy link.
+- **What it says:** cards stay on the phone; no accounts, ads, analytics or cookies; Cloudflare hosts the files; AI drafts send only the text you pick, Nigiri doesn't store it, and Workers AI keeps nothing and trains on nothing ([Cloudflare's data-usage page](https://developers.cloudflare.com/workers-ai/platform/data-usage/), read 2026-11-26).
+- **Keep it true:** update the page and its date before any feature that sends new data off the phone ships (reminders, leagues, usage counts).
+
 ## What can go wrong
 
 - **Cards exist only on the phone.** On iPhone, deleting the home-screen icon deletes its cards. On any phone, clearing browser data can too. The export file is the backup.

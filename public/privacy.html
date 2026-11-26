@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Nigiri's privacy policy (2026-11-26). A static page, so it works without the app's code and has a
+     fixed public address: /nigiri/privacy.html. Colours are the default theme, Ink + Cobalt + Snow (D39).
+     Update it before any feature that sends new data off the phone ships. -->
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Nigiri</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    :root { --page: #F5F7FC; --ink: #17243C; --accent: #3158C9; --muted: #4B5870; --rule: #DCE2EF; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink);
+      font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 32px; line-height: 1.1; margin: 0 0 6px; }
+    .date { color: var(--muted); margin: 0 0 28px; }
+    h2 { font-size: 20px; margin: 32px 0 8px; padding-top: 20px; border-top: 1px solid var(--rule); }
+    p, ul { margin: 0 0 12px; }
+    ul { padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    a { color: var(--accent); text-underline-offset: 2px; }
+    .short { background: #fff; border: 1px solid var(--rule); border-radius: 14px; padding: 16px 18px; }
+    .short p:last-child { margin: 0; }
+    .back { display: inline-block; margin-bottom: 24px; font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Back to Nigiri</a>
+  <h1>Privacy</h1>
+  <p class="date">Last updated 26 November 2026</p>
+
+  <div class="short">
+    <p><strong>The short version:</strong> your cards stay on your phone. Nigiri has no accounts, no ads, no tracking and no cookies. If you use AI drafts, only the text you choose is sent to make draft cards, and it isn't kept or used to train AI.</p>
+  </div>
+
+  <h2>Who runs Nigiri</h2>
+  <p>Nigiri is a small flashcards app made by one student for themselves and their friends. It isn't a company. Questions go to the <a href="https://github.com/Cluade58/nigiri/issues">Nigiri GitHub page</a>.</p>
+
+  <h2>What stays on your phone</h2>
+  <ul>
+    <li>Your decks, cards, reviews, test dates and progress are saved in your browser's storage on your device. They are never sent to us or anyone else.</li>
+    <li>Your theme choice and any half-written card are saved on your device too.</li>
+    <li>When you tap Export, the backup file goes wherever you save it. We never see it.</li>
+    <li>Deleting the app or clearing your browser's data deletes all of this. We can't get it back, because we never had it.</li>
+  </ul>
+
+  <h2>Hosting</h2>
+  <p>Nigiri's files are delivered by Cloudflare. Like any website host, Cloudflare handles basic connection details (such as your IP address and browser type) to deliver the page and protect it from attacks, under <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>. Nigiri adds no analytics or tracking of its own.</p>
+
+  <h2>AI card drafts</h2>
+  <p>AI drafts are optional. You only send anything when you choose a PDF or paste text and ask for drafts.</p>
+  <ul>
+    <li><strong>What's sent:</strong> the text taken from the PDF or text you chose. Nothing else from your decks or cards.</li>
+    <li><strong>Where it goes:</strong> to Nigiri's small program on Cloudflare, which asks <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">Cloudflare Workers AI</a> to suggest front-and-back cards and sends them back to your phone.</li>
+    <li><strong>What's kept:</strong> Nigiri doesn't save your text or the drafts. Cloudflare says Workers AI doesn't keep the text after answering and doesn't use it to train AI. To stop overuse, Nigiri may count how many drafts a device asks for each day, without the text.</li>
+    <li><strong>You decide:</strong> every draft is shown to you first. Nothing is saved until you keep it, and you can edit or delete any draft.</li>
+    <li>Don't send anything private you wouldn't want to leave your phone, such as passwords or other people's personal details.</li>
+  </ul>
+
+  <h2>What Nigiri never does</h2>
+  <ul>
+    <li>No accounts, sign-in, email or name.</li>
+    <li>No ads, and nothing is sold or shared for advertising.</li>
+    <li>No tracking cookies or analytics.</li>
+  </ul>
+
+  <h2>Young users</h2>
+  <p>Nigiri is used by students, including people under 18. Because it asks for no personal details and keeps your cards on your device, it doesn't knowingly collect personal information from anyone.</p>
+
+  <h2>Changes</h2>
+  <p>If Nigiri ever starts sending anything else off your phone, this page will be updated first, and the date at the top will change.</p>
+</main>
+</body>
+</html>
