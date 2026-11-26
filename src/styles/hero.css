@@ -135,7 +135,7 @@
 .study .study-row.is-add-row { margin-top: var(--s3); }
 .study .study-row .btn { width: 100%; }
 
-/* The You tile's calendar replaced the Streak tile's 20px grid (round 1 plan §2, round1.css). */
+/* The heat steps (product-brief: Progress 15% / 40% / 100% over the tile background), for Progress's heatmap and its legend. */
 .day.heat-1 .cell { background: color-mix(in srgb, var(--progress) var(--heat-1-amt), var(--tile-bg)); }
 .day.heat-2 .cell { background: color-mix(in srgb, var(--progress) var(--heat-2-amt), var(--tile-bg)); }
 .day.heat-3 .cell { background: var(--progress); }
@@ -232,21 +232,46 @@ html:has(.tab-bar) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-i
 
 /* ---------- 6. Progress ---------- */
 .progress-grid { display: grid; gap: 12px; align-items: start; }
-.cal {
-  margin: var(--s2) -6px 0; width: calc(100% + 12px); max-width: calc(32px + 7 * 40px + 8 * 6px + 12px);
-  table-layout: fixed; border-collapse: separate; border-spacing: 6px;
+/* Days studied: a contribution-graph heatmap (2026-11-26). Columns are weeks, rows Monday to Sunday.
+   StudyHeatmap sets --cell (14 to 16px), --gap, --gutter (the weekday names) and --weeks. The heat
+   steps are the brief's (section 4 above); an empty day is the rule colour, a later day is blank. */
+.heat { position: relative; margin-top: var(--s2); }
+.heat-months {
+  position: relative; height: 18px; margin-left: var(--gutter);
+  width: calc(var(--weeks) * (var(--cell) + var(--gap)) - var(--gap));
 }
-.cal th, .cal td { padding: 0; }
-.cal thead th { font-size: 13px; font-weight: 400; color: var(--ink-2); text-align: center; }
-.cal .cal-gutter { width: 32px; font-size: 13px; color: var(--ink-2); text-align: left; vertical-align: middle; }
-.cal .cell {
-  display: grid; place-items: center; aspect-ratio: 1; max-width: 40px; margin: 0 auto; border-radius: 8px;
-  font-size: 13px; line-height: 1; color: var(--ink-2); font-variant-numeric: tabular-nums;
+.heat-months span { position: absolute; top: 0; font-size: 13px; line-height: 1.2; color: var(--ink-2); white-space: nowrap; }
+.heat-grid {
+  border-collapse: separate; border-spacing: var(--gap); margin: calc(-1 * var(--gap));
+  table-layout: fixed; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
 }
-.day.heat-1 .cell, .day.heat-2 .cell, .day.heat-3 .cell { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--progress); }
-.day.heat-3 .cell { color: var(--primary-fg); }
-.day.is-today .cell { outline: 2px solid var(--ink); outline-offset: 2px; font-weight: 700; }
-.cal-line { margin-top: var(--s2); }
+.heat-grid th, .heat-grid td { padding: 0; }
+.heat-grid th {
+  width: calc(var(--gutter) - var(--gap)); height: var(--cell);
+  font-size: 13px; font-weight: 400; line-height: 1; color: var(--ink-2); text-align: left; white-space: nowrap;
+}
+.heat-grid td { width: var(--cell); height: var(--cell); border-radius: 3px; cursor: default; }
+.day .cell { display: block; width: var(--cell, 12px); height: var(--cell, 12px); border-radius: 3px; background: var(--rule); }
+.day.heat-1 .cell, .day.heat-2 .cell, .day.heat-3 .cell { box-shadow: inset 0 0 0 1.5px var(--progress); }
+.day.is-future .cell { visibility: hidden; }
+.heat-grid .day.is-today { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* The day the tooltip is about (hover, tap, slide or focus) wears the focus ring. */
+.heat-grid .day.is-tip, .heat-grid .day:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* One entrance: the squares grow in, column by column (StudyHeatmap sets --d); app.css's
+   reduced-motion rule removes it, and the squares are simply there. */
+.heat-grid .cell { animation: heat-in 220ms var(--ease) var(--d, 0ms) both; }
+@keyframes heat-in { from { opacity: 0; transform: scale(.4); } }
+.heat-tip {
+  position: absolute; z-index: 2; pointer-events: none; white-space: nowrap;
+  padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--page);
+  font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+.heat-foot { margin-top: var(--s2); display: flex; flex-wrap: wrap-reverse; align-items: center; column-gap: var(--s3); row-gap: var(--s1); }
+.heat-foot .cal-line { flex: 1 1 14rem; }
+.heat-legend { margin-left: auto; display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--ink-2); }
+.heat-legend > span:first-child { margin-right: 3px; }
+.heat-legend > span:last-child { margin-left: 3px; }
+.heat-legend .cell { --cell: 12px; }
 .totals-list { margin: var(--s1) 0 0; }
 .totals-list div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); min-height: 48px; padding: 12px 0; border-top: 1px solid var(--rule); }
 .totals-list div:first-child { border-top: 0; }

@@ -67,7 +67,8 @@ function weekdayMon0(key: string): number {
 }
 
 /**
- * The last `weeks` weeks as rows of 7 days, Monday first (settlement 2), the last row holding today.
+ * The last `weeks` weeks, each an array of 7 days, Monday first (settlement 2), the last one holding
+ * today. The You tile draws each week as a row; Progress's heatmap draws each as a column.
  * Days after today are marked future (drawn blank).
  */
 export function calendarWeeks(perDay: ReadonlyMap<string, number>, now: Date, weeks: number): CalendarCell[][] {
@@ -86,6 +87,30 @@ export function calendarWeeks(perDay: ReadonlyMap<string, number>, now: Date, we
     rows.push(row);
   }
   return rows;
+}
+
+/**
+ * Progress's heatmap: how many whole week columns fit `width` px of grid, with `cell` px squares and
+ * `gap` px between them, kept between `min` and `max` (8 to 52 by default).
+ */
+export function weeksThatFit(width: number, cell: number, gap: number, min = 8, max = 52): number {
+  if (!(width > 0)) return min;
+  return Math.max(min, Math.min(max, Math.floor((width + gap) / (cell + gap))));
+}
+
+/**
+ * The heatmap's month names: one over each week column that holds the 1st of a month, plus the first
+ * column when the next name is at least 3 columns away, so the left edge is never unnamed. A name
+ * closer than 3 columns to the one before it is dropped, so names never overlap.
+ */
+export function monthColumns(weeks: readonly CalendarCell[][]): { col: number; month: number }[] {
+  const out: { col: number; month: number }[] = [];
+  weeks.forEach((col, i) => {
+    const first = col.find((c) => c.date === 1 && !c.isFuture);
+    if (first && (out.length === 0 || i - out[out.length - 1].col >= 3)) out.push({ col: i, month: first.month });
+  });
+  if (weeks.length > 0 && (out.length === 0 || out[0].col >= 3)) out.unshift({ col: 0, month: weeks[0][0].month });
+  return out;
 }
 
 /** The last `n` local days ending today, oldest first, with different cards reviewed on each. */

@@ -65,6 +65,21 @@ test('J8: tabs, deck chips, return times and the streak', async ({ page }) => {
   await page.getByRole('link', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
   await expect(page.getByText('1\u00A0day in a row')).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Days studied, last 8 weeks' })).toContainText('today, 9 November, 1\u00A0card');
-  await expect(page.getByText('Studied on 1 of the last 50\u00A0days.')).toBeVisible();
+  // The heatmap shows as many weeks as fit (17 on a 390px phone), and the line counts the days shown.
+  const heat = page.getByRole('grid', { name: /^Days studied, last \d+ weeks$/ });
+  await expect(heat).toContainText('today, 9 November, 1\u00A0card');
+  const shownWeeks = Number((await heat.locator('caption').textContent())?.match(/\d+/)?.[0]);
+  expect(shownWeeks).toBeGreaterThanOrEqual(8);
+  expect(shownWeeks).toBeLessThanOrEqual(52);
+  // Today is a Monday here, so the days shown are 7 per earlier week plus today.
+  await expect(page.getByText(`Studied on 1 of the last ${(shownWeeks - 1) * 7 + 1}\u00A0days.`)).toBeVisible();
+  // One day is in the Tab order (today); focusing it shows its tooltip, and the arrow keys move along.
+  const todayCell = heat.locator('td[tabindex="0"]');
+  await expect(todayCell).toHaveCount(1);
+  await todayCell.focus();
+  await expect(page.locator('.heat-tip')).toHaveText('Today, 9 November, 1\u00A0card');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.heat-tip')).toHaveText('2 November, none');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.heat-tip')).toBeHidden();
 });

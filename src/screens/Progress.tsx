@@ -1,24 +1,15 @@
-// Progress (D66, D67, plan §6; round 1 plan §4): the You tile (rank, level, XP and the streak), an
-// 8-week calendar of days studied, the totals since you started, the last 7 days, and the ten ranks (D80). All counted from saved reviews and cards; nothing new is stored.
+// Progress (D66, D67, plan §6; round 1 plan §4): the You tile (rank, level, XP and the streak), a
+// heatmap of days studied (StudyHeatmap), the totals since you started, the last 7 days, and the ten ranks (D80). All counted from saved reviews and cards; nothing new is stored.
 // No filled button here: nothing on this screen is an action.
-import { format } from 'date-fns';
 import { useMemo, useRef } from 'react';
 import { useNow, useReviewHistory, useSnapshot } from '../app/hooks';
-import { RankLadder, WeekTile, YouTile, dateOfKey } from '../components/Tiles';
-import { cards, NBSP } from '../lib/copy';
-import { calendarWeeks, cardsPerDay, heatStep, totalsOf, type CalendarCell } from '../lib/progress';
+import { StudyHeatmap } from '../components/StudyHeatmap';
+import { RankLadder, WeekTile, YouTile } from '../components/Tiles';
+import { cardsPerDay, totalsOf } from '../lib/progress';
 import { lastSevenDays } from '../lib/today';
 import { xpOf } from '../lib/xp';
 import { useArrivalFocus } from './useArrivalFocus';
 import { useTitle } from './useTitle';
-
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-/** "12 November, 24 cards" / "12 November, none" / "today, 12 November, 3 cards". */
-function cellText(c: CalendarCell): string {
-  const day = format(dateOfKey(c.key), 'd MMMM');
-  return `${c.isToday ? 'today, ' : ''}${day}, ${c.count > 0 ? cards(c.count) : 'none'}`;
-}
 
 export function Progress() {
   useTitle('Progress');
@@ -32,9 +23,6 @@ export function Progress() {
   const xp = useMemo(() => (snap && history ? xpOf(snap.cards, history).total : 0), [snap, history]);
 
   if (!snap || !history) return <div className="booting" aria-busy="true" />;
-  const weeks = calendarWeeks(perDay, now, 8);
-  const past = weeks.flat().filter((c) => !c.isFuture);
-  const studied = past.filter((c) => c.count > 0).length;
   const totals = totalsOf(perDay, snap.cards);
   const week = lastSevenDays(snap.cards, snap.recentReviews, now);
 
@@ -57,47 +45,7 @@ export function Progress() {
             <h2 className="tile-title" id="cal-title">
               Days studied
             </h2>
-            <table className="cal">
-              <caption className="sr-only">Days studied, last 8 weeks</caption>
-              <thead>
-                <tr>
-                  <td className="cal-gutter" />
-                  {WEEKDAYS.map((d) => (
-                    <th key={d} scope="col" abbr={d}>
-                      {d[0]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {weeks.map((row, i) => {
-                  // A month's name sits on the row where it starts, and on the first row, so the top row is never unnamed.
-                  const label = row.find((c) => c.date === 1) ?? (i === 0 ? row[0] : undefined);
-                  return (
-                    <tr key={row[0].key}>
-                      <td className="cal-gutter" aria-hidden="true">
-                        {label ? format(dateOfKey(label.key), 'MMM') : ''}
-                      </td>
-                      {row.map((c) =>
-                        c.isFuture ? (
-                          <td key={c.key} className="day is-future" />
-                        ) : (
-                          <td key={c.key} className={`day heat-${heatStep(c.count)}${c.isToday ? ' is-today' : ''}`}>
-                            <span className="cell">
-                              <span aria-hidden="true">{c.date}</span>
-                              <span className="sr-only">{cellText(c)}</span>
-                            </span>
-                          </td>
-                        ),
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className="t-secondary cal-line">
-              {studied > 0 ? `Studied on ${studied} of the last ${past.length}${NBSP}days.` : 'Days you review cards fill in here.'}
-            </p>
+            <StudyHeatmap perDay={perDay} now={now} />
           </section>
         </div>
 
