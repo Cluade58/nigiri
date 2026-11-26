@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nigiri: mascot options and onboarding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="highlighter.css">
+<!--
+  Static mockup (MASCOT-1, 2026-11-26). Design only: no app logic, nothing is saved.
+  Plan: mockups/onboarding-mascot-plan.md. Two modes:
+    onboarding-mascot.html                 the comparison sheet (three mascots, poses, themes, the flow)
+    onboarding-mascot.html?screen=1|2|3    one onboarding screen at full phone size
+      &m=a|b|c   which mascot (default a)   &answer=1  screen 2 after Show answer
+      &theme=mist|cream|midnight            (mockup.js)
+  Mascot colours are fixed sticker colours (the --rk-* values, plus two --mc-akami tones for A),
+  written as SVG attributes so <use> copies carry them. They never use the theme accent.
+-->
+<style>
+  /* ---------- Mascot ---------- */
+  .mascot { display: block; flex: none; overflow: visible; }
+
+  /* ---------- Comparison sheet ---------- */
+  .sheet-page { max-width: 1240px; margin: 0 auto; padding: var(--s4) var(--s3) var(--s5); }
+  .sheet-page > header { max-width: 62ch; margin-bottom: var(--s4); }
+  .sheet-page h1 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 34px; font-weight: 700; line-height: 1.08; }
+  .sheet-page h2 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 26px; font-weight: 700; line-height: 1.15; margin: var(--s5) 0 var(--s2); }
+  .sheet-page header p, .sheet-page .intro { margin-top: var(--s1); color: var(--ink-2); max-width: 62ch; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--s3); }
+  .option { border: 1px solid var(--rule); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
+  .option-text { padding: var(--s3) var(--s3) var(--s2); }
+  .sheet-page .option h2 { margin: 0; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .option .concept { margin-top: 6px; }
+  .option .trade { margin-top: 6px; font-size: 15px; color: var(--ink-2); }
+  .stage { background: var(--page); color: var(--ink); padding: var(--s3); border-top: 1px solid var(--rule); }
+  .option .stage:last-child { flex: 1; }
+  .stage-name { font-size: 13px; color: var(--ink-2); margin-bottom: var(--s1); }
+  .poses { display: flex; justify-content: space-between; gap: var(--s1); }
+  .poses figure { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .poses figcaption { font-size: 13px; color: var(--ink-2); }
+  .smalls { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); font-size: 13px; color: var(--ink-2); }
+  .grow-strip { display: flex; align-items: flex-end; gap: var(--s2); }
+  .grow-strip figure { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  .grow-arrow { width: 20px; height: 20px; margin-bottom: 34px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .question { margin-top: var(--s5); padding: var(--s3); border: 1.5px solid var(--ink); border-radius: 20px; max-width: 760px; }
+  .question h2 { margin-top: 0; }
+  .question ul { display: grid; gap: var(--s1); margin-top: var(--s2); }
+  .question li { padding-left: 18px; position: relative; }
+  .question li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+  .pick { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0; }
+  .pick a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--s3); border-radius: 999px; border: 1.5px solid var(--ink); text-decoration: none; font-weight: 600; }
+  .pick a[aria-current="true"] { background: var(--ink); color: var(--page); }
+  .phones { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s3); padding-bottom: var(--s2); }
+  .phones figure { flex: 0 1 390px; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
+  .phones figcaption { font-size: 15px; color: var(--ink-2); max-width: 390px; }
+  .phone { width: 100%; height: 844px; border: 1px solid var(--rule); border-radius: 28px; overflow: hidden; background: var(--page); }
+  .phone .ob { min-height: 100%; height: 100%; }
+
+  /* ---------- Onboarding screens ---------- */
+  .ob { min-height: 100dvh; max-width: 560px; margin: 0 auto; padding: 0 var(--s3) calc(var(--s3) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  .ob-top { height: 64px; display: flex; align-items: center; justify-content: space-between; }
+  .steps { display: flex; gap: 6px; }
+  .steps span { width: 24px; height: 4px; border-radius: 2px; background: var(--rule); }
+  .steps span.is-done { background: var(--progress); }
+  .skip { min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; justify-content: flex-end; color: var(--ink); font-size: 17px; text-underline-offset: 3px; }
+  .ob-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: var(--s4); }
+  .ob { --mascot-inset: -10px; }
+  .ob[data-m="b"] { --mascot-inset: -6px; }
+  .ob[data-m="c"] { --mascot-inset: 0px; }
+  .ob-body .mascot { margin: 0 0 var(--s3) var(--mascot-inset); }
+  .ob-body h1 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 34px; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; }
+  .ob-body h1:focus { outline: none; }
+  .ob-body p { margin-top: var(--s2); font-size: 17px; color: var(--ink-2); max-width: 32ch; }
+  .ob-foot .btn { text-decoration: none; }
+
+  /* Screen 2: the demo card, with the mascot beside it, never on it. */
+  .ob-try { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: var(--s4); }
+  .try-head { display: flex; align-items: flex-end; gap: var(--s2); margin-bottom: var(--s2); }
+  .try-head .mascot { margin-left: var(--mascot-inset); }
+  .try-head h1 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 26px; font-weight: 700; line-height: 1.15; padding-bottom: 8px; }
+  .try-head h1:focus { outline: none; }
+  .demo { border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); padding: var(--s3); }
+  [data-theme="midnight"] .demo { border-color: var(--sheet-edge); }
+  .demo .t-card { font-size: 26px; }
+  .demo .ans { display: none; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--rule); font-size: 19px; line-height: 1.4; }
+  .is-answered .demo .ans { display: block; animation: fade 160ms ease-out; }
+  .demo-note { margin-top: var(--s2); font-size: 15px; color: var(--ink-2); max-width: 36ch; }
+  .ob-foot .hint { margin-bottom: var(--s1); }
+  .when-answered { display: none; }
+  .is-answered p.when-answered { display: block; }
+  .is-answered .rate.when-answered { display: block; }
+  .is-answered .when-asked { display: none; }
+
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes hop { 0% { transform: translateY(0); } 45% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+  @keyframes wave { 0%, 100% { transform: rotate(0); } 25%, 75% { transform: rotate(-14deg); } 50% { transform: rotate(10deg); } }
+  .ob .mascot.is-hopping { animation: hop 240ms cubic-bezier(.175, .885, .32, 1.275); }
+  @media (prefers-reduced-motion: reduce) { .ob * { animation: none !important; } }
+
+  @media (max-height: 700px) {
+    .ob-body .mascot.is-big { width: 112px; height: 112px; }
+    .try-head .mascot { width: 56px; height: 56px; }
+    .ob-body h1 { font-size: 30px; }
+    .demo .t-card { font-size: 22px; }
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ======================= The mascot drawings (64x64) ======================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Shared shapes -->
+    <path id="z" d="M48 12h5l-5 5h5M55.5 4.5h3l-3 3h3"/>
+
+    <!-- ===== A. Nigi: an akami nigiri on its own feet ===== -->
+    <g id="a-rice"><path d="M16 38C16 34.5 19 33 23 33H41C45 33 48 34.5 48 38V48C48 52 45 54 41 54H23C19 54 16 52 16 48Z"/></g>
+    <g id="a-fish"><path d="M10 35C12 29.5 21 27 32 27.5C43 28 51 30 54 34C55.5 36.5 53.5 38.5 50.5 38C42 36 22 35.8 14 38.2C11.5 39 9.5 37.6 10 35Z"/></g>
+    <g id="a-feet"><ellipse cx="26" cy="55" rx="3.5" ry="2"/><ellipse cx="38" cy="55" rx="3.5" ry="2"/></g>
+
+    <symbol id="a-wave" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <g class="arm-wave" style="transform-origin:48px 42px"><path d="M48 42Q54 38 55 31" stroke="#fff" stroke-width="8.5"/><path d="M48 42Q54 38 55 31" stroke="#2B2530" stroke-width="5.2"/><path d="M48 42Q54 38 55 31" stroke="#FFFBF2" stroke-width="2.4"/></g>
+        <path d="M16 44Q11 46 11 50" stroke="#fff" stroke-width="8.5"/><path d="M16 44Q11 46 11 50" stroke="#2B2530" stroke-width="5.2"/><path d="M16 44Q11 46 11 50" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0M34 39q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="27" cy="43" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="27.6" cy="42.2" r=".7" fill="#fff"/>
+      <ellipse cx="37" cy="43" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="37.6" cy="42.2" r=".7" fill="#fff"/>
+      <path d="M30 46.5q2 2 4 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="23.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+
+    <symbol id="a-cheer" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#fff" stroke-width="8.5"/>
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0M34 39q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M25 44l2-2.2 2 2.2M35 44l2-2.2 2 2.2" fill="none" stroke="#2B2530" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M30 46q2 3.4 4 0Z" fill="#2B2530" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+      <ellipse cx="23.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+      <path d="M7.5 16.8Q7.5 21 11.7 21Q7.5 21 7.5 25.2Q7.5 21 3.3 21Q7.5 21 7.5 16.8Z M57 16.0Q57 19.5 60.5 19.5Q57 19.5 57 23.0Q57 19.5 53.5 19.5Q57 19.5 57 16.0Z" fill="#FFD45C" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="a-sleepy" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish" transform="translate(0 2)"/></g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M22.5 51.5q1.5-1 3 0M38.5 52q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g transform="translate(0 2)">
+        <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+        <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <path d="M25 43.5q2 1.6 4 0M35 43.5q2 1.6 4 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="32" cy="47" r="1.1" fill="none" stroke="#2B2530" stroke-width="1.2"/>
+      <ellipse cx="23.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M18 49Q24 52.5 30 51M46 49Q40 52.5 34 51" stroke="#fff" stroke-width="8.5"/>
+        <path d="M18 49Q24 52.5 30 51M46 49Q40 52.5 34 51" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M18 49Q24 52.5 30 51M46 49Q40 52.5 34 51" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#z" stroke="#fff" stroke-width="3.5"/><use href="#z" stroke="#2B2530" stroke-width="1.4"/></g>
+    </symbol>
+
+    <!-- ===== B. Tama: a tamago nigiri holding a pencil, contour cut ===== -->
+    <g id="b-body">
+      <ellipse cx="26" cy="54" rx="3.5" ry="2"/><ellipse cx="38" cy="54" rx="3.5" ry="2"/>
+      <path d="M17 38C17 34 20 32 24 32H40C44 32 47 34 47 38V47C47 51 44 53 40 53H24C20 53 17 51 17 47Z"/>
+      <rect x="13" y="20" width="38" height="14" rx="4"/>
+      <rect x="39.5" y="18.5" width="6.5" height="35" rx="1.5"/>
+    </g>
+    <g id="b-pencil-sil"><rect x="-2.5" y="-12" width="5" height="15.5" rx="1.2"/><path d="M-2.5 3.5L2.5 3.5L0 8Z"/></g>
+    <g id="b-pencil">
+      <rect x="-2.5" y="-12" width="5" height="3.5" rx="1.2" fill="#FF9BB0" stroke="#2B2530" stroke-width="1.2"/>
+      <rect x="-2.5" y="-8.5" width="5" height="12" fill="#7DBF5A" stroke="#2B2530" stroke-width="1.2"/>
+      <path d="M-2.5 3.5L2.5 3.5L0 8Z" fill="#E6C796" stroke="#2B2530" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M-.9 6.5L.9 6.5L0 8Z" fill="#2B2530"/>
+    </g>
+    <g id="b-art">
+      <g stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round">
+        <ellipse cx="26" cy="54" rx="3.5" ry="2" fill="#FFFBF2"/><ellipse cx="38" cy="54" rx="3.5" ry="2" fill="#FFFBF2"/>
+        <path d="M17 38C17 34 20 32 24 32H40C44 32 47 34 47 38V47C47 51 44 53 40 53H24C20 53 17 51 17 47Z" fill="#FFFBF2"/>
+        <rect x="13" y="20" width="38" height="14" rx="4" fill="#FFD45C"/>
+      </g>
+      <path d="M15 24.5H49M15 30H49" stroke="#E9A93A" stroke-width="1"/>
+      <rect x="39.5" y="18.5" width="6.5" height="35" rx="1.5" fill="#34483A" stroke="#2B2530" stroke-width="1.5"/>
+      <path d="M21 45q1.5-1 3 0M28 49q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <!-- one limb: white cut, line, rice -->
+    <symbol id="b-wave" viewBox="0 0 64 64">
+      <g fill="#2B2530" stroke="#2B2530" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"><use href="#b-body"/><use href="#b-pencil-sil" transform="translate(53 35) rotate(25)"/><path d="M17 40Q12 36 12 30M47 40Q52 39 53 35" fill="none" stroke-width="13"/></g>
+      <g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><use href="#b-body"/><use href="#b-pencil-sil" transform="translate(53 35) rotate(25)"/><path d="M17 40Q12 36 12 30M47 40Q52 39 53 35" fill="none" stroke-width="10"/></g>
+      <g fill="none" stroke-linecap="round" class="arm-wave" style="transform-origin:17px 40px"><path d="M17 40Q12 36 12 30" stroke="#2B2530" stroke-width="5.2"/><path d="M17 40Q12 36 12 30" stroke="#FFFBF2" stroke-width="2.4"/></g>
+      <use href="#b-art"/>
+      <use href="#b-pencil" transform="translate(53 35) rotate(25)"/>
+      <g fill="none" stroke-linecap="round"><path d="M47 40Q52 39 53 35" stroke="#2B2530" stroke-width="5.2"/><path d="M47 40Q52 39 53 35" stroke="#FFFBF2" stroke-width="2.4"/></g>
+      <ellipse cx="22.5" cy="27" rx="1.6" ry="2" fill="#2B2530"/><circle cx="23" cy="26.3" r=".6" fill="#fff"/>
+      <ellipse cx="31.5" cy="27" rx="1.6" ry="2" fill="#2B2530"/><circle cx="32" cy="26.3" r=".6" fill="#fff"/>
+      <path d="M25.5 30q1.5 1.6 3 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="19" cy="30.5" rx="2" ry="1.1" fill="#FF9BB0" opacity=".8"/><ellipse cx="35" cy="30.5" rx="2" ry="1.1" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+
+    <symbol id="b-cheer" viewBox="0 0 64 64">
+      <g fill="#2B2530" stroke="#2B2530" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"><use href="#b-body"/><use href="#b-pencil-sil" transform="translate(52 25) rotate(10)"/><path d="M17 38Q12 33 12 27M47 38Q52 33 52 27" fill="none" stroke-width="13"/></g>
+      <g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><use href="#b-body"/><use href="#b-pencil-sil" transform="translate(52 25) rotate(10)"/><path d="M17 38Q12 33 12 27M47 38Q52 33 52 27" fill="none" stroke-width="10"/></g>
+      <g fill="none" stroke-linecap="round"><path d="M17 38Q12 33 12 27" stroke="#2B2530" stroke-width="5.2"/><path d="M17 38Q12 33 12 27" stroke="#FFFBF2" stroke-width="2.4"/></g>
+      <use href="#b-art"/>
+      <use href="#b-pencil" transform="translate(52 25) rotate(10)"/>
+      <g fill="none" stroke-linecap="round"><path d="M47 38Q52 33 52 27" stroke="#2B2530" stroke-width="5.2"/><path d="M47 38Q52 33 52 27" stroke="#FFFBF2" stroke-width="2.4"/></g>
+      <path d="M21 28l1.5-1.9 1.5 1.9M30 28l1.5-1.9 1.5 1.9" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M25.5 29.6q1.5 2.8 3 0Z" fill="#2B2530" stroke="#2B2530" stroke-width=".9" stroke-linejoin="round"/>
+      <ellipse cx="19" cy="30.8" rx="2" ry="1.1" fill="#FF9BB0" opacity=".8"/><ellipse cx="35" cy="30.8" rx="2" ry="1.1" fill="#FF9BB0" opacity=".8"/>
+      <path d="M6.5 11.8Q6.5 16 10.7 16Q6.5 16 6.5 20.2Q6.5 16 2.3 16Q6.5 16 6.5 11.8Z" fill="#FFD45C" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="b-sleepy" viewBox="0 0 64 64">
+      <g fill="#2B2530" stroke="#2B2530" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"><use href="#b-body"/></g>
+      <g fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><use href="#b-body"/></g>
+      <use href="#b-art"/>
+      <path d="M21 27q1.5 1.4 3 0M30 27q1.5 1.4 3 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="27" cy="30.6" r="1" fill="none" stroke="#2B2530" stroke-width="1.1"/>
+      <ellipse cx="19" cy="30.5" rx="2" ry="1.1" fill="#FF9BB0" opacity=".8"/><ellipse cx="35" cy="30.5" rx="2" ry="1.1" fill="#FF9BB0" opacity=".8"/>
+      <use href="#b-pencil" transform="translate(32 43) rotate(-62)"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M17.5 43Q22 47.5 27 46M46.5 43Q42 47.5 37 46" stroke="#fff" stroke-width="8.5"/>
+        <path d="M17.5 43Q22 47.5 27 46M46.5 43Q42 47.5 37 46" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M17.5 43Q22 47.5 27 46M46.5 43Q42 47.5 37 46" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 2)"><use href="#z" stroke="#fff" stroke-width="3.5"/><use href="#z" stroke="#2B2530" stroke-width="1.4"/></g>
+    </symbol>
+
+    <!-- ===== C. Rice Grain grows up: the rank badges with arms ===== -->
+    <g id="c-plate-ceramic"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#2B2530" stroke-width="2"/><circle cx="32" cy="32" r="25.5" fill="#F1ECE2" stroke="#2B2530" stroke-width="1.5"/></g>
+    <g id="c-grain"><path d="M32 14C35 15 41.5 22 41.5 33C41.5 42.5 37.5 49 32 49C26.5 49 22.5 42.5 22.5 33C22.5 22 29 15 32 14Z" fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"/><path d="M25.2 30Q25.4 24.5 28.6 20.8" fill="none" stroke="#B9AE9C" stroke-width="1.4" stroke-linecap="round"/></g>
+
+    <symbol id="c-wave" viewBox="0 0 64 64">
+      <use href="#c-plate-ceramic"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M23 36Q19 38 18.5 42" stroke="#fff" stroke-width="7"/><path d="M23 36Q19 38 18.5 42" stroke="#2B2530" stroke-width="4.6"/><path d="M23 36Q19 38 18.5 42" stroke="#FFFBF2" stroke-width="2"/>
+        <g class="arm-wave" style="transform-origin:41px 34px"><path d="M41 34Q45.5 30 45.5 25" stroke="#fff" stroke-width="7"/><path d="M41 34Q45.5 30 45.5 25" stroke="#2B2530" stroke-width="4.6"/><path d="M41 34Q45.5 30 45.5 25" stroke="#FFFBF2" stroke-width="2"/></g>
+      </g>
+      <use href="#c-grain"/>
+      <ellipse cx="28.5" cy="31" rx="1.7" ry="2.1" fill="#2B2530"/><circle cx="29.1" cy="30.3" r=".65" fill="#fff"/>
+      <ellipse cx="35.5" cy="31" rx="1.7" ry="2.1" fill="#2B2530"/><circle cx="36.1" cy="30.3" r=".65" fill="#fff"/>
+      <path d="M30.5 36q1.5 1.5 3 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="25.8" cy="34.5" rx="1.9" ry="1.1" fill="#FF9BB0" opacity=".8"/><ellipse cx="38.2" cy="34.5" rx="1.9" ry="1.1" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+
+    <symbol id="c-cheer" viewBox="0 0 64 64">
+      <use href="#c-plate-ceramic"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M23 34Q18.5 30 18.5 25M41 34Q45.5 30 45.5 25" stroke="#fff" stroke-width="7"/>
+        <path d="M23 34Q18.5 30 18.5 25M41 34Q45.5 30 45.5 25" stroke="#2B2530" stroke-width="4.6"/>
+        <path d="M23 34Q18.5 30 18.5 25M41 34Q45.5 30 45.5 25" stroke="#FFFBF2" stroke-width="2"/>
+      </g>
+      <use href="#c-grain"/>
+      <path d="M27 31.8l1.5-1.9 1.5 1.9M34 31.8l1.5-1.9 1.5 1.9" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M30.5 35.2q1.5 2.6 3 0Z" fill="#2B2530" stroke="#2B2530" stroke-width=".9" stroke-linejoin="round"/>
+      <ellipse cx="25.8" cy="34.5" rx="1.9" ry="1.1" fill="#FF9BB0" opacity=".8"/><ellipse cx="38.2" cy="34.5" rx="1.9" ry="1.1" fill="#FF9BB0" opacity=".8"/>
+      <path d="M14.5 15.0Q14.5 18.5 18.0 18.5Q14.5 18.5 14.5 22.0Q14.5 18.5 11.0 18.5Q14.5 18.5 14.5 15.0Z" fill="#FFD45C" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="c-sleepy" viewBox="0 0 64 64">
+      <use href="#c-plate-ceramic"/>
+      <use href="#c-grain"/>
+      <path d="M25.5 33q2 1.8 4 0M34.5 33q2 1.8 4 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="32" cy="38.2" r="1.3" fill="none" stroke="#2B2530" stroke-width="1.4"/>
+      <ellipse cx="25.8" cy="36.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="38.2" cy="36.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+      <path d="M45 21q-3-2.5 0-5q3-2.5 0-5" fill="none" stroke="#B9AE9C" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- C grown up: Tamago (rank 3) and Salmon (rank 5), each waving -->
+    <g id="c-rice-arms">
+      <g fill="none" stroke-linecap="round">
+        <path d="M17 40Q14 42 14.5 45.5" stroke="#fff" stroke-width="7"/><path d="M17 40Q14 42 14.5 45.5" stroke="#2B2530" stroke-width="4.6"/><path d="M17 40Q14 42 14.5 45.5" stroke="#FFFBF2" stroke-width="2"/>
+        <path d="M47 40Q51 37 51 31.5" stroke="#fff" stroke-width="7"/><path d="M47 40Q51 37 51 31.5" stroke="#2B2530" stroke-width="4.6"/><path d="M47 40Q51 37 51 31.5" stroke="#FFFBF2" stroke-width="2"/>
+      </g>
+    </g>
+    <path id="c-rice" d="M17 38C17 34.5 19.5 33 23 33H41C44.5 33 47 34.5 47 38V40C47 42.5 45 44.5 42.5 44.5H21.5C19 44.5 17 42.5 17 40Z"/>
+    <symbol id="c-tamago" viewBox="0 0 64 64">
+      <use href="#c-plate-ceramic"/>
+      <use href="#c-rice-arms"/>
+      <use href="#c-rice" fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"/>
+      <rect x="13" y="20.5" width="38" height="14" rx="3.5" fill="#FFD45C" stroke="#2B2530" stroke-width="1.5"/>
+      <path d="M15 24.3H49M15 32H49" stroke="#E9A93A" stroke-width="1"/>
+      <rect x="39.5" y="19.5" width="6.5" height="25.5" rx="1.5" fill="#34483A" stroke="#2B2530" stroke-width="1.5"/>
+      <path d="M22.8 28.4l1.8-2 1.8 2M30.6 28.4l1.8-2 1.8 2M26.9 30.2q1.6 1.8 3.2 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <ellipse cx="21.5" cy="30.8" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="36" cy="30.8" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+    <symbol id="c-salmon" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="30" fill="#fff" stroke="#2B2530" stroke-width="2"/>
+      <circle cx="32" cy="32" r="25.5" fill="#E6C796" stroke="#2B2530" stroke-width="1.5"/>
+      <path d="M14 22q7-3 14 0M38 52q6 1 11-2" fill="none" stroke="#C9A36B" stroke-width="1.5" stroke-linecap="round"/>
+      <use href="#c-rice-arms"/>
+      <use href="#c-rice" fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"/>
+      <path d="M11 34C13 25 22 20 32 21C42 22 50 26 53 31C54 34 51 35 48 34C40 32 26 32 18 35C15 36 11 37 11 34Z" fill="#FF8C69" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M15 32L19 26M20 30.5L24 24.5M44 31L47 26M48 32.5L50.5 28.5" stroke="#FFE0D2" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="28" cy="27" rx="1.6" ry="2" fill="#2B2530"/><circle cx="28.5" cy="26.3" r=".6" fill="#fff"/>
+      <ellipse cx="36" cy="27" rx="1.6" ry="2" fill="#2B2530"/><circle cx="36.5" cy="26.3" r=".6" fill="#fff"/>
+      <path d="M30.5 29.5q1.5 1.6 3 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="24.5" cy="29.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="39.5" cy="29.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+      <path d="M41 47C44 43.5 50 43.5 51 46C49 49 44 49.5 41 47Z" fill="#7DBF5A" stroke="#2B2530" stroke-width="1.2"/>
+      <path d="M42.5 47L49 46" stroke="#3F7D3A" stroke-width="1"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ======================= Mode 1: the comparison sheet ======================= -->
+<div id="sheet" class="sheet-page">
+  <header>
+    <h1>A mascot for Nigiri</h1>
+    <p>Three characters to choose from. Each one only lives in the welcome screens for now, never on the review card. It waves, cheers, or gets sleepy. It never looks sad and never nags.</p>
+  </header>
+
+  <div class="options">
+    <!-- A -->
+    <article class="option" aria-labelledby="opt-a">
+      <div class="option-text">
+        <h2 id="opt-a">A. Nigi, the tuna nigiri</h2>
+        <p class="concept">The app's name as a character: a rice body with a slice of tuna on top, on its own two feet.</p>
+        <p class="trade">Most personality, and never mixed up with a rank. Needs its own new drawings and one new red.</p>
+      </div>
+      <div class="stage" data-theme="snow">
+        <p class="stage-name">Ink + Cobalt + Snow</p>
+        <div class="poses">
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#a-wave"/></svg><figcaption>Wave</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#a-cheer"/></svg><figcaption>Cheer</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#a-sleepy"/></svg><figcaption>Sleepy</figcaption></figure>
+        </div>
+        <div class="smalls"><svg class="mascot" width="56" height="56" aria-hidden="true" focusable="false"><use href="#a-wave"/></svg><svg class="mascot" width="32" height="32" aria-hidden="true" focusable="false"><use href="#a-wave"/></svg>At 56 and 32px</div>
+      </div>
+      <div class="stage" data-theme="midnight">
+        <p class="stage-name">Midnight + Ice + Sky</p>
+        <div class="poses">
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#a-wave"/></svg><figcaption>Wave</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#a-cheer"/></svg><figcaption>Cheer</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#a-sleepy"/></svg><figcaption>Sleepy</figcaption></figure>
+        </div>
+        <div class="smalls"><svg class="mascot" width="56" height="56" aria-hidden="true" focusable="false"><use href="#a-wave"/></svg><svg class="mascot" width="32" height="32" aria-hidden="true" focusable="false"><use href="#a-wave"/></svg>At 56 and 32px</div>
+      </div>
+    </article>
+
+    <!-- B -->
+    <article class="option" aria-labelledby="opt-b">
+      <div class="option-text">
+        <h2 id="opt-b">B. Tama, the egg nigiri with a pencil</h2>
+        <p class="concept">A tamago piece that carries a pencil, because in Nigiri you write every card yourself.</p>
+        <p class="trade">Tells you what the app is about, with no new colours. The pencil gets fussy at small sizes.</p>
+      </div>
+      <div class="stage" data-theme="snow">
+        <p class="stage-name">Ink + Cobalt + Snow</p>
+        <div class="poses">
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#b-wave"/></svg><figcaption>Wave</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#b-cheer"/></svg><figcaption>Cheer</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#b-sleepy"/></svg><figcaption>Sleepy</figcaption></figure>
+        </div>
+        <div class="smalls"><svg class="mascot" width="56" height="56" aria-hidden="true" focusable="false"><use href="#b-wave"/></svg><svg class="mascot" width="32" height="32" aria-hidden="true" focusable="false"><use href="#b-wave"/></svg>At 56 and 32px</div>
+      </div>
+      <div class="stage" data-theme="midnight">
+        <p class="stage-name">Midnight + Ice + Sky</p>
+        <div class="poses">
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#b-wave"/></svg><figcaption>Wave</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#b-cheer"/></svg><figcaption>Cheer</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#b-sleepy"/></svg><figcaption>Sleepy</figcaption></figure>
+        </div>
+        <div class="smalls"><svg class="mascot" width="56" height="56" aria-hidden="true" focusable="false"><use href="#b-wave"/></svg><svg class="mascot" width="32" height="32" aria-hidden="true" focusable="false"><use href="#b-wave"/></svg>At 56 and 32px</div>
+      </div>
+    </article>
+
+    <!-- C -->
+    <article class="option" aria-labelledby="opt-c">
+      <div class="option-text">
+        <h2 id="opt-c">C. Rice Grain grows up</h2>
+        <p class="concept">No new character: your rank badge gets arms, so the mascot grows from Rice Grain into Omakase as you rank up.</p>
+        <p class="trade">Ties straight to your progress. Small gestures only, and about 30 drawings to grow all the way.</p>
+      </div>
+      <div class="stage" data-theme="snow">
+        <p class="stage-name">Ink + Cobalt + Snow</p>
+        <div class="poses">
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#c-wave"/></svg><figcaption>Wave</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#c-cheer"/></svg><figcaption>Cheer</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#c-sleepy"/></svg><figcaption>Sleepy</figcaption></figure>
+        </div>
+        <div class="grow-strip" style="margin-top:var(--s3)">
+          <figure><svg class="mascot" width="72" height="72" aria-hidden="true" focusable="false"><use href="#c-wave"/></svg>Rice Grain</figure>
+          <svg class="grow-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <figure><svg class="mascot" width="72" height="72" aria-hidden="true" focusable="false"><use href="#c-tamago"/></svg>Tamago</figure>
+          <svg class="grow-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <figure><svg class="mascot" width="72" height="72" aria-hidden="true" focusable="false"><use href="#c-salmon"/></svg>Salmon</figure>
+        </div>
+      </div>
+      <div class="stage" data-theme="midnight">
+        <p class="stage-name">Midnight + Ice + Sky</p>
+        <div class="poses">
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#c-wave"/></svg><figcaption>Wave</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#c-cheer"/></svg><figcaption>Cheer</figcaption></figure>
+          <figure><svg class="mascot" width="104" height="104" aria-hidden="true" focusable="false"><use href="#c-sleepy"/></svg><figcaption>Sleepy</figcaption></figure>
+        </div>
+        <div class="smalls"><svg class="mascot" width="56" height="56" aria-hidden="true" focusable="false"><use href="#c-wave"/></svg><svg class="mascot" width="32" height="32" aria-hidden="true" focusable="false"><use href="#c-wave"/></svg>At 56 and 32px</div>
+      </div>
+    </article>
+  </div>
+
+  <section class="question" aria-labelledby="q1">
+    <h2 id="q1">The one question for you</h2>
+    <ul>
+      <li><strong>Its own character (A or B):</strong> more expressive and always the same friend, but it's new art.</li>
+      <li><strong>Your rank badge grows up (C):</strong> reuses the ranks and shows progress, but small gestures and lots of drawings.</li>
+    </ul>
+  </section>
+
+  <h2>The welcome screens</h2>
+  <p class="intro">Three short screens the first time Nigiri opens, then straight to making your first deck. Skip is always there. Pick a mascot to see it in the flow.</p>
+  <nav class="pick" aria-label="Mascot in the flow">
+    <a href="?m=a#flow" data-m="a">A. Nigi</a>
+    <a href="?m=b#flow" data-m="b">B. Tama</a>
+    <a href="?m=c#flow" data-m="c">C. Rice Grain</a>
+  </nav>
+  <div class="phones" id="flow">
+    <figure><div class="phone" role="img" aria-label="Welcome screen 1 of 3" data-src="screen=1"></div><figcaption>1. Welcome. Skip goes to Today's "Make your first deck".</figcaption></figure>
+    <figure><div class="phone" role="img" aria-label="Try a card, before the answer" data-src="screen=2"></div><figcaption>2. Try a card. A demo card that isn't saved: no XP, no streak, nothing to delete.</figcaption></figure>
+    <figure><div class="phone" role="img" aria-label="Try a card, after Show answer" data-src="screen=2&answer=1"></div><figcaption>2. After Show answer: the mascot cheers and you rate the demo card, like a real review. Any rating moves on.</figcaption></figure>
+    <figure><div class="phone" role="img" aria-label="Make your first deck" data-src="screen=3"></div><figcaption>3. New deck opens the existing New deck screen, then Add card. The card flow is unchanged.</figcaption></figure>
+  </div>
+</div>
+
+<!-- ======================= Mode 2: one onboarding screen ======================= -->
+<main id="ob" class="ob" hidden>
+  <div class="ob-top">
+    <div class="steps" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span class="sr-only step-text">Step 1 of 3</span>
+    <a class="skip" href="home-empty.html">Skip</a>
+  </div>
+
+  <!-- Screen 1 -->
+  <section class="ob-body" data-screen="1" aria-labelledby="h1-1" hidden>
+    <svg class="mascot is-big" width="144" height="144" aria-hidden="true" focusable="false"><use data-pose="wave"/></svg>
+    <h1 id="h1-1" tabindex="-1">Remember what you study</h1>
+    <p>You write the cards. Nigiri brings each one back right before you'd forget it.</p>
+  </section>
+
+  <!-- Screen 2 -->
+  <section class="ob-try" data-screen="2" aria-labelledby="h1-2" hidden>
+    <div class="try-head">
+      <svg class="mascot try-mascot" width="72" height="72" aria-hidden="true" focusable="false"><use data-pose="wave"/></svg>
+      <h1 id="h1-2" tabindex="-1">Try a card</h1>
+    </div>
+    <div class="demo" aria-live="polite">
+      <p class="t-meta">Biology</p>
+      <p class="t-card">What does a plant need for photosynthesis?</p>
+      <p class="ans">Light, water and carbon dioxide.</p>
+    </div>
+    <p class="demo-note when-asked">Just a demo. This card isn't saved.</p>
+    <p class="demo-note when-answered">It's a demo, so nothing is saved.</p>
+  </section>
+
+  <!-- Screen 3 -->
+  <section class="ob-body" data-screen="3" aria-labelledby="h1-3" hidden>
+    <svg class="mascot is-big" width="144" height="144" aria-hidden="true" focusable="false"><use data-pose="cheer"/></svg>
+    <h1 id="h1-3" tabindex="-1">Make your first deck</h1>
+    <p>One for each class or unit. Then you write your first card.</p>
+  </section>
+
+  <div class="ob-foot">
+    <a class="btn btn-primary" data-for="1" href="?screen=2">Try a card</a>
+    <button class="btn btn-primary when-asked show" data-for="2" type="button">Show answer</button>
+    <div class="when-answered rate" data-for="2">
+      <p class="hint">Tap how well you knew it. Forgot it? Tap Again. Right but slow? Hard.</p>
+      <div class="keys" role="group" aria-label="How well did you know it?"><button class="key" type="button" data-rate="Again"><span class="k-label"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Again</span></button><button class="key" type="button" data-rate="Hard"><span class="k-label"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Hard</span></button><button class="key" type="button" data-rate="Good"><span class="k-label"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Good</span></button><button class="key" type="button" data-rate="Easy"><span class="k-label"><svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>Easy</span></button></div>
+    </div>
+    <a class="btn btn-primary" data-for="3" href="new-deck.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New deck</a>
+  </div>
+</main>
+
+<script>
+  // Mockup wiring only: picks the mode, the screen and the mascot. Nothing is saved.
+  // The sheet shows each screen as a copy of the same markup inside a 390x844 frame.
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const m = ['a', 'b', 'c'].includes(q.get('m')) ? q.get('m') : 'a';
+    const theme = q.get('theme');
+    const keep = '&m=' + m + (theme ? '&theme=' + theme : '');
+    const template = document.getElementById('ob');
+
+    function configure(ob, n, answered, live) {
+      ob.hidden = false;
+      ob.dataset.m = m;
+      ob.querySelector('[data-screen="' + n + '"]').hidden = false;
+      ob.querySelectorAll('[data-for]').forEach((el) => { if (el.dataset.for !== n) el.hidden = true; });
+      ob.querySelectorAll('.steps span').forEach((s, i) => { if (i < +n) s.classList.add('is-done'); });
+      ob.querySelector('.step-text').textContent = 'Step ' + n + ' of 3';
+      ob.querySelectorAll('use[data-pose]').forEach((u) => u.setAttribute('href', '#' + m + '-' + u.dataset.pose));
+      ob.querySelectorAll('a[href^="?screen"]').forEach((a) => a.setAttribute('href', a.getAttribute('href') + keep));
+      const answer = (hop) => {
+        ob.classList.add('is-answered');
+        const t = ob.querySelector('.try-mascot');
+        t.querySelector('use').setAttribute('href', '#' + m + '-cheer');
+        if (hop) t.classList.add('is-hopping');
+        if (hop) ob.querySelector('.key').focus();
+      };
+      // A rating tap turns the row off, like Review, then moves on. Nothing is saved.
+      if (live) ob.querySelectorAll('.key').forEach((k) => k.addEventListener('click', () => {
+        k.classList.add('is-rated');
+        ob.querySelectorAll('.key').forEach((x) => { x.disabled = true; });
+        setTimeout(() => { location.search = '?screen=3' + keep; }, 450);
+      }));
+      if (live) ob.querySelector('.show').addEventListener('click', () => answer(true));
+      if (n === '2' && answered) answer(false);
+    }
+
+    const screen = q.get('screen');
+    if (screen) {
+      document.getElementById('sheet').hidden = true;
+      configure(template, ['1', '2', '3'].includes(screen) ? screen : '1', q.get('answer') === '1', true);
+      return;
+    }
+    document.querySelectorAll('.pick a').forEach((a) => {
+      if (a.dataset.m === m) a.setAttribute('aria-current', 'true');
+      if (theme) a.href = '?m=' + a.dataset.m + '&theme=' + theme + '#flow';
+    });
+    document.querySelectorAll('.phone[data-src]').forEach((f) => {
+      const p = new URLSearchParams(f.dataset.src);
+      const copy = template.cloneNode(true);
+      copy.removeAttribute('id');
+      copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      copy.setAttribute('aria-hidden', 'true');
+      copy.inert = true;
+      f.append(copy);
+      configure(copy, p.get('screen'), p.get('answer') === '1', false);
+    });
+  })();
+</script>
+<script src="mockup.js"></script>
+</body>
+</html>
