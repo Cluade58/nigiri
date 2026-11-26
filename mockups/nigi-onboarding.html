@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nigiri: Nigi onboarding and moments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="highlighter.css">
+<!--
+  Static mockup (2026-11-26, revised after the user's review). Design only: no app logic, nothing is saved, no video.
+  Plan: mockups/nigi-onboarding-plan.md. Shot list: mockups/nigi-intro-shots.json.
+    nigi-onboarding.html                    the questions and the hold finale (390x844 frames)
+    nigi-onboarding.html?sheet=intro        the intro story, shot by shot (drawn stand-ins for the video)
+    nigi-onboarding.html?sheet=moments      Nigi across the app and the motion vocabulary
+    nigi-onboarding.html?intro=1..5         one intro shot at full size (&cap=2 second caption, &rm=1 reduced-motion still)
+    nigi-onboarding.html?screen=goal|subjects|hold
+      screen=goal&pick=50|100|200|300       screen=subjects&arrive=1 | &dupe=1 | &full=1
+      screen=hold&state=idle|holding|early|escape|ready|error   &none=1 (no subjects picked)
+    &theme=mist|cream|midnight (mockup.js)
+  Nigi, the stage and the sparkles use fixed sticker colours (D86): never the accent, the same in every theme.
+  CSS keyframes show the motion; the app would stop them after their cycles (plan: nothing runs past 5 s).
+-->
+<style>
+  :root {
+    --nigi-out: cubic-bezier(.2,.8,.2,1);
+    --nigi-back: cubic-bezier(.34,1.56,.64,1);
+    --nigi-inout: cubic-bezier(.45,0,.55,1);
+    --stage: #FBEFD9; --stk-line: #2B2530;
+  }
+  [hidden] { display: none !important; }
+  .mascot { display: block; overflow: visible; }
+
+  /* ---------- Nigi and its bits ---------- */
+  .nigi { position: relative; flex: none; transform-origin: 50% 100%; }
+  .nigi > svg.mascot { width: 100%; height: 100%; }
+  .spark { position: absolute; width: 18px; height: 18px; overflow: visible; }
+  .bubble { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.35; color: var(--ink); min-height: calc(2 * 1.35em + 20px); display: flex; align-items: center; max-width: 34ch; }
+  [data-theme="midnight"] .bubble { border-color: var(--sheet-edge); }
+  .bubble::before { content: ""; position: absolute; width: 12px; height: 12px; background: var(--surface); border-left: 1px solid var(--rule); border-top: 1px solid var(--rule); }
+  [data-theme="midnight"] .bubble::before { border-color: var(--sheet-edge); }
+  .bubble.tail-up::before { top: -7px; left: calc(50% - 6px); transform: rotate(45deg); }
+  .bubble.tail-left::before { left: -7px; top: 18px; transform: rotate(-45deg); }
+  .bubble.three { min-height: calc(2 * 1.35em + 20px); }
+  @media (max-width: 359px) { .bubble.three { min-height: calc(3 * 1.35em + 20px); } }
+
+  /* ---------- Onboarding ---------- */
+  .ob { min-height: 100dvh; max-width: 35rem; margin: 0 auto; padding: 0 var(--s3) calc(var(--s3) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  .ob-top { height: 64px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .ob-top .back { justify-self: start; min-height: 48px; display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-size: 17px; text-decoration: none; }
+  .ob-top .back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .steps { display: flex; gap: 6px; justify-self: center; }
+  .steps span { width: 24px; height: 4px; border-radius: 2px; background: var(--rule); }
+  .steps span.is-done { background: var(--progress); }
+  .skip { justify-self: end; min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; justify-content: flex-end; color: var(--ink); font-size: 17px; text-underline-offset: 3px; }
+  .ob-main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: var(--s2) 0 var(--s4); }
+  .ob h1 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 30px; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; }
+  .ob .body { margin-top: var(--s1); font-size: 17px; color: var(--ink-2); max-width: 34ch; text-wrap: pretty; }
+  .ob-foot { padding-top: var(--s2); }
+  .ob-foot .btn { text-decoration: none; }
+
+  /* Screen 1: the sad place */
+  .sadplace { position: relative; width: 220px; height: 200px; margin: 0 auto var(--s2); }
+  .sadplace .cloud { position: absolute; left: 50%; top: 40px; width: 108px; height: 64px; margin-left: -54px; }
+  .sadplace .nigi { position: absolute; left: 50%; bottom: 10px; width: 160px; height: 160px; margin-left: -80px; }
+  .sadplace .floorcards { position: absolute; left: 0; right: 0; bottom: 4px; height: 40px; overflow: visible; }
+  .drop { animation: rain 1.2s linear 2; }
+  .drop:nth-of-type(2) { animation-delay: .4s; } .drop:nth-of-type(3) { animation-delay: .8s; }
+  @keyframes rain { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+  .is-sighing { animation: sigh 2.4s var(--nigi-inout) 2; }
+  @keyframes sigh { 0%,100% { transform: none; } 45%,60% { transform: translateY(2px) scaleY(.95); } }
+
+  /* Stage: Nigi's framed world, where clips play */
+  .stage { position: relative; width: min(100%, 280px, 40svh); aspect-ratio: 1; margin: 0 auto var(--s2); background: var(--stage); border: 1.5px solid var(--stk-line); border-radius: 24px; overflow: hidden; display: grid; place-items: center; }
+  .stage .nigi { width: 62%; height: 62%; }
+  .stage .clip-tag { position: absolute; left: 14px; right: 14px; bottom: 12px; font-size: 12px; color: #5E564C; }
+  .stage .belt { position: absolute; left: -2%; right: -2%; bottom: 14%; height: 12px; background: var(--stk-line); border-radius: 6px; }
+  .stage .belt::after { content: ""; position: absolute; inset: 4px 10px; background: repeating-linear-gradient(90deg, #FFFBF2 0 6px, transparent 6px 22px); border-radius: 2px; }
+
+  .bubble-row { display: flex; justify-content: center; margin-bottom: var(--s3); }
+  .bubble-row .bubble { min-height: 0; }
+  .nigi-row { display: flex; align-items: flex-start; gap: var(--s2); margin-bottom: var(--s3); }
+  .nigi-row .nigi { width: 88px; height: 88px; }
+  .nigi-row .bubble { flex: 1; margin-top: 6px; }
+  .is-listening > svg { transform: rotate(6deg); transform-origin: 50% 90%; }
+
+  /* Screen 3: goal rows (the Theme picker's ruled rows) */
+  .goals { margin-top: var(--s3); border-top: 1px solid var(--rule); }
+  .goal { display: grid; grid-template-columns: 28px 1fr; align-items: center; column-gap: var(--s2); min-height: 64px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .goal .radio { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink-2); display: grid; place-items: center; }
+  .goal.is-on .radio { border-color: var(--ink); }
+  .goal.is-on .radio::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+  .goal .xp { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 20px; font-weight: 600; line-height: 1.2; }
+  .goal .eg { font-size: 15px; color: var(--ink-2); }
+  .goal.is-on .xp { font-weight: 700; }
+  .note { margin-top: var(--s2); font-size: 15px; color: var(--ink-2); }
+
+  /* Screen 4: subject chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s3); }
+  .chip { min-height: 48px; max-width: 100%; padding: 8px 16px; border-radius: 24px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-size: 17px; line-height: 1.25; text-align: left; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 6px; }
+  .chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+  .chip[aria-pressed="false"] svg { display: none; }
+  .chip[aria-disabled="true"] { border-color: var(--ink-2); color: var(--ink-2); border-style: dashed; }
+  .addrow { margin-top: var(--s3); }
+  .addrow label { display: block; font-size: 15px; font-weight: 600; margin-bottom: var(--s1); }
+  .addrow .row { display: flex; gap: var(--s1); }
+  .addrow .input { flex: 1; min-width: 0; height: 48px; }
+  .addrow .btn-secondary { height: 48px; flex: none; }
+  .addrow .btn-secondary[aria-disabled="true"] { border-color: var(--ink-2); color: var(--ink-2); }
+  .addrow .helper { margin-top: var(--s1); min-height: 1.35em; }
+  .ob[data-screen="4"] .ob-main { justify-content: flex-start; }
+  .ob[data-screen="4"] .ob-foot { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--s3)); padding: var(--s2) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--rule); }
+  .ob[data-screen="4"] { padding-bottom: 0; }
+  html:has(.ob[data-screen="4"]) { scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom)); }
+  .ob[data-screen="4"]:has(.addrow :focus) .ob-foot { position: static; }
+
+  /* Screen 5 */
+  .summary { margin-top: var(--s3); border-top: 1px solid var(--rule); }
+  .summary div { display: grid; grid-template-columns: 6rem 1fr; gap: var(--s2); padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 17px; }
+  .summary dd { margin: 0; }
+  .summary dt { color: var(--ink-2); font-size: 15px; padding-top: 2px; }
+  .ob.is-playing .ob-top, .ob.is-playing .ob-main > :not(.stage), .ob.is-playing .ob-foot { visibility: hidden; }
+  .skip-clip { position: absolute; top: 8px; right: var(--s3); min-height: 48px; padding: 0 var(--s2); border-radius: 24px; border: 1.5px solid var(--ink); background: var(--page); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; outline: 2px solid var(--ring); outline-offset: 3px; }
+  .ob { position: relative; }
+
+  /* ---------- Intro story (fixed sticker colours, the same in every theme) ---------- */
+  .intro-page { min-height: 100dvh; background: var(--bg); }
+  .intro { --ink-s: #2B2530; position: relative; height: 100dvh; min-height: 100%; overflow: hidden; background: var(--bg); color: var(--ink-s); }
+  .phone .intro { height: 100%; }
+  .intro .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .intro .next-line { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; padding: 0; cursor: pointer; }
+  .intro .storybar { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; gap: 6px; z-index: 2; }
+  .intro .storybar span { flex: 1; height: 4px; border-radius: 2px; background: #fff linear-gradient(#2B2530, #2B2530) 0 0 / var(--f, 0%) 100% no-repeat; border: 1px solid #2B2530; outline: 1.5px solid #fff; outline-offset: 0; }
+  .intro .skip-i { position: absolute; z-index: 3; top: calc(22px + env(safe-area-inset-top)); right: 16px; min-height: 48px; padding: 0 20px; border-radius: 24px; background: #fff; color: #2B2530; border: 1.5px solid #2B2530; font: inherit; font-size: 17px; font-weight: 600; }
+  .intro .is-focus, .intro .skip-i:focus-visible, .intro .next-btn:focus-visible { outline: 2px solid #2B2530; outline-offset: 2px; box-shadow: 0 0 0 6px #fff; }
+  .intro .icap { position: absolute; z-index: 2; left: 50%; bottom: calc(15% + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(30ch + 40px, calc(100% - 48px)); min-height: calc(2 * 1.3em + 26px); display: grid; place-items: center; text-align: center; background: #fff; color: #2B2530; border: 1.5px solid #2B2530; border-radius: 18px; padding: 12px 18px; font-size: 20px; line-height: 1.3; pointer-events: none; text-wrap: balance; }
+  .intro .icap::before { content: ""; position: absolute; top: -8px; left: calc(50% - 7px); width: 14px; height: 14px; background: #fff; border-left: 1.5px solid #2B2530; border-top: 1.5px solid #2B2530; transform: rotate(45deg); }
+  .intro .icap p + p { margin-top: 8px; }
+  .intro.rm .icap { bottom: calc(24px + 50px + 20px + env(safe-area-inset-bottom)); min-height: 0; }
+  .intro .next-btn { position: absolute; z-index: 3; left: 24px; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); height: 50px; border-radius: 14px; border: 0; background: #2B2530; color: #fff; font: inherit; font-size: 17px; font-weight: 600; }
+  .intro .itag { position: absolute; z-index: 2; left: 16px; bottom: 10px; font-size: 12px; color: var(--ink-s); opacity: .75; }
+  .intro[data-dark] .itag { color: #fff; }
+  .intro .wipe { position: absolute; inset: 0; z-index: 1; background: var(--wipe); clip-path: circle(var(--r) at 50% 40%); }
+  @media (orientation: landscape), (min-width: 701px) and (min-height: 601px) {
+    .intro-page { display: grid; place-items: center; padding: 24px; transition: background-color .4s; }
+    .intro-page > .intro { height: min(calc(100dvh - 48px), 900px); min-height: 0; aspect-ratio: 9 / 16; border: 1.5px solid #2B2530; border-radius: 28px; }
+  }
+
+  /* ---------- Hold finale ---------- */
+  .ob[data-screen="hold"] .ob-main { align-items: center; text-align: center; }
+  .hold-nigi { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+  .hold-nigi .nigi { width: 120px; height: 120px; }
+  .hold-nigi .nigi.crouch { transform: scale(1.05, .9); }
+  .hold-wrap { width: 250px; height: 250px; margin: var(--s2) auto 0; display: grid; place-items: center; }
+  .hold-unit { position: relative; width: 172px; height: 172px; transform: scale(var(--s, 1)); }
+  .hold-unit > svg { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; }
+  .hold-btn { position: absolute; inset: 14px; border-radius: 50%; border: 0; background: var(--primary-bg); color: var(--primary-fg); font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 20px; font-weight: 700; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  .hold-unit .fill[stroke-dasharray^="0 "] { display: none; }
+  .hold-area { display: flex; flex-direction: column; align-items: center; }
+  .tap-instead[hidden] { display: inline-flex !important; visibility: hidden; }
+  .hold-help { min-height: 1.4em; font-size: 15px; color: var(--ink-2); margin-top: var(--s1); }
+  .tap-instead { min-height: 48px; padding: 0 var(--s2); background: none; border: 0; color: var(--ink); font: inherit; font-size: 17px; text-decoration: underline; text-underline-offset: 3px; }
+  .ob[data-screen="hold"] .q { margin-top: var(--s3); }
+  .save-err { min-height: 1.4em; margin-top: var(--s1); font-size: 15px; color: var(--ink); text-align: center; }
+
+  @media (max-height: 700px) {
+    .hold-nigi .nigi { width: 88px; height: 88px; }
+    .hold-wrap { width: 230px; height: 230px; margin-top: var(--s1); }
+    .sadplace { width: 180px; height: 160px; }
+    .sadplace .nigi { width: 112px; height: 112px; margin-left: -56px; }
+    .sadplace .cloud { width: 84px; height: 50px; margin-left: -42px; top: -4px; }
+    .nigi-row .nigi { width: 64px; height: 64px; }
+    .goal { min-height: 56px; }
+    .ob[data-screen="5"] .stage { width: min(100%, 180px); }
+    .ob[data-screen="5"] .summary div { padding: 8px 0; }
+    .ob[data-screen="5"] .bubble-row { margin-bottom: var(--s2); }
+    .ob h1 { font-size: 26px; }
+    .ob-main { padding-bottom: var(--s3); }
+    .ob[data-screen="4"] .ob-main, .ob[data-screen="3"] .ob-main { justify-content: flex-start; }
+    .ob[data-screen="4"] .ob-foot { position: static; border-top: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ob *, .moment *, .live * , .live { animation: none !important; transition: none !important; } }
+
+  /* ---------- Sheet pages ---------- */
+  .sheet-page { max-width: 1280px; margin: 0 auto; padding: var(--s4) var(--s3) var(--s5); }
+  .sheet-page > header { max-width: 66ch; margin-bottom: var(--s4); }
+  .sheet-page h1.sh { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 34px; font-weight: 700; line-height: 1.08; }
+  .sheet-page h2.sh { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 26px; font-weight: 700; line-height: 1.15; margin: var(--s5) 0 var(--s1); }
+  .sheet-page header p, .sheet-page p.intro { margin-top: var(--s1); color: var(--ink-2); max-width: 66ch; }
+  .switch { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s2); }
+  .switch a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--s3); border-radius: 999px; border: 1.5px solid var(--ink); text-decoration: none; font-weight: 600; color: var(--ink); }
+  .switch a[aria-current="page"] { background: var(--ink); color: var(--page); }
+  .phones { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s3); margin-top: var(--s3); }
+  .phones figure { flex: 0 1 390px; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
+  .phones figcaption { font-size: 15px; color: var(--ink-2); max-width: 390px; }
+  .phone { width: 100%; height: 844px; border: 1px solid var(--rule); border-radius: 28px; overflow: hidden; background: var(--page); }
+  .phone .ob { min-height: 100%; height: 100%; }
+
+  /* Moments */
+  .moments { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--s4) var(--s3); margin-top: var(--s3); }
+  .moment { display: flex; flex-direction: column; gap: var(--s1); }
+  .moment .frame { border: 1px solid var(--rule); border-radius: 24px; background: var(--page); padding: var(--s3); max-width: 390px; }
+  .moment figcaption { font-size: 15px; color: var(--ink-2); max-width: 390px; }
+  .moment figcaption strong { color: var(--ink); }
+  .t-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s2); }
+  .t-head h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .t-head .date { font-size: 15px; color: var(--ink-2); margin-top: 2px; }
+  .t-line { margin-top: var(--s1); font-size: 15px; color: var(--ink); min-height: 1.4em; display: flex; gap: 6px; align-items: baseline; }
+  .t-line .who { color: var(--ink-2); }
+  .ring { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+  .ring .rg { position: relative; width: 56px; height: 56px; }
+  .ring .rg > svg.track { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring .rg .nigi { position: absolute; left: 4px; top: 3px; width: 48px; height: 48px; }
+  .ring .lbl { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+  .tile { margin-top: var(--s3); border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); padding: var(--s3); }
+  [data-theme="midnight"] .tile { background: var(--page); }
+  .tile .tl { font-size: 15px; font-weight: 600; }
+  .tile .focal { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 64px; font-weight: 700; line-height: 1; margin-top: var(--s1); }
+  .tile .focal small { font-size: 20px; font-weight: 600; margin-left: 6px; }
+  .tile .btn-primary { margin-top: var(--s2); }
+  .tile .mins { margin-top: var(--s1); font-size: 15px; color: var(--ink-2); }
+  .dn-head { display: flex; align-items: center; gap: var(--s2); }
+  .dn-head .nigi { width: 72px; height: 72px; }
+  .dn-head .bubble { flex: 1; min-height: 0; }
+  .dn h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 30px; font-weight: 700; margin-top: var(--s2); }
+  .ledger { margin-top: var(--s2); border-top: 1px solid var(--rule); }
+  .ledger div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .ledger .tot { font-weight: 700; font-size: 17px; }
+  .goalrow { margin-top: var(--s2); }
+  .goalrow .gl { display: flex; justify-content: space-between; font-size: 15px; }
+  .goalrow .meter { height: 6px; border-radius: 3px; background: var(--rule); margin-top: 6px; overflow: hidden; }
+  .goalrow .meter span { display: block; height: 100%; background: var(--progress); }
+  .celebrate { margin-top: var(--s2); font-size: 17px; }
+  .done-mark { background: var(--hl-done); color: var(--mark-ink); font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+  .rankup { margin-top: var(--s2); display: flex; align-items: center; gap: var(--s2); padding: var(--s2); border: 1px solid var(--rule); border-radius: 16px; }
+  .rankup .badge { width: 56px; height: 56px; flex: none; }
+  .addhead { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--rule); display: flex; align-items: center; gap: var(--s2); }
+  .addhead .nigi { width: 48px; height: 48px; }
+  .addhead .bubble { flex: 1; min-height: 0; }
+  .fake-field { height: 48px; border: 1.5px solid var(--ink-2); border-radius: 12px; margin-top: 6px; }
+  .fake-label { font-size: 15px; font-weight: 600; margin-top: var(--s2); }
+  .fake-label:first-child { margin-top: 0; }
+
+  /* Motion filmstrips */
+  .strips { display: grid; gap: var(--s3); margin-top: var(--s3); }
+  .strip { border: 1px solid var(--rule); border-radius: 20px; padding: var(--s3); display: grid; grid-template-columns: 15rem 1fr; gap: var(--s3); align-items: center; }
+  .strip h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 20px; font-weight: 600; }
+  .strip p { font-size: 15px; color: var(--ink-2); margin-top: 4px; }
+  .strip > *, .board { min-width: 0; }
+  .frames { display: flex; gap: var(--s2); align-items: flex-end; overflow-x: auto; padding-bottom: 4px; }
+  .frames figure { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+  .frames .cell { width: 96px; height: 112px; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+  .frames .cell .nigi { width: 80px; height: 80px; }
+  .frames figcaption { font-size: 13px; color: var(--ink-2); text-align: center; max-width: 96px; }
+  .live { width: 96px; height: 112px; display: flex; align-items: flex-end; justify-content: center; position: relative; border-left: 1px solid var(--rule); margin-left: var(--s1); padding-left: var(--s2); }
+  .live .nigi { width: 80px; height: 80px; }
+  @media (max-width: 760px) { .strip { grid-template-columns: 1fr; } }
+
+  /* Looped demos for the sheet only (the app runs each move once) */
+  .demo-cheer { animation: cheer 580ms var(--nigi-out) infinite; animation-delay: 0s; }
+  .demo-cheer { animation-duration: 2s; }
+  @keyframes cheer { 0% { transform: none; } 5% { transform: scale(1.08,.9); } 16% { transform: translateY(-14px) scale(.96,1.08); } 24% { transform: translateY(0) scale(1.04,.94); } 29% { transform: none; } 100% { transform: none; } }
+  .demo-hop { animation: nod 1.6s var(--nigi-out) infinite; }
+  @keyframes nod { 0% { transform: none; } 5% { transform: scale(1.05,.94); } 15% { transform: translateY(-6px); } 22% { transform: none; } 100% { transform: none; } }
+  .demo-wave { animation: wave 2s var(--nigi-inout) infinite; transform-origin: 50% 100%; }
+  @keyframes wave { 0%,45%,100% { transform: rotate(0); } 11%,33% { transform: rotate(-3deg); } 22% { transform: rotate(2.5deg); } }
+  .demo-sigh { animation: sigh 2.4s var(--nigi-inout) infinite; }
+  .demo-sleepy { animation: breathe 2.4s var(--nigi-inout) infinite; }
+  @keyframes breathe { 0%,100% { transform: none; } 50% { transform: scale(1.03); } }
+  .demo-ride { animation: ride 2.4s var(--nigi-back) infinite; }
+  @keyframes ride { 0% { transform: translateX(-40px); opacity: 0; } 21% { transform: none; opacity: 1; } 100% { transform: none; } }
+  .demo-spark { animation: spark 2s var(--nigi-out) infinite; }
+  @keyframes spark { 0%,8% { transform: scale(0) rotate(0); opacity: 0; } 18% { transform: translate(var(--dx), var(--dy)) scale(1.15) rotate(45deg); opacity: 1; } 34% { transform: translate(calc(var(--dx) * 1.4), calc(var(--dy) * 1.4)) scale(0) rotate(90deg); opacity: 0; } 100% { opacity: 0; } }
+
+  /* Clips */
+  .boards { display: grid; gap: var(--s3); margin-top: var(--s3); }
+  .board { border: 1px solid var(--rule); border-radius: 20px; padding: var(--s3); }
+  .board h3 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 20px; font-weight: 600; }
+  .board > p { font-size: 15px; color: var(--ink-2); margin-top: 4px; max-width: 70ch; }
+  .board .frames .stage { width: 150px; margin: 0; }
+  .board .frames figcaption { max-width: 150px; }
+  .themes4 { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+  .themes4 > div { background: var(--page); color: var(--ink); border: 1px solid var(--rule); border-radius: 16px; padding: var(--s2); display: flex; flex-direction: column; gap: 6px; }
+  .themes4 .stage { width: 132px; margin: 0; }
+  .themes4 p { font-size: 13px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+
+<!-- ======================= Drawings (64x64, fixed sticker colours) ======================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="z" d="M48 12h5l-5 5h5M55.5 4.5h3l-3 3h3"/>
+    <g id="a-rice"><path d="M16 38C16 34.5 19 33 23 33H41C45 33 48 34.5 48 38V48C48 52 45 54 41 54H23C19 54 16 52 16 48Z"/></g>
+    <g id="a-fish"><path d="M10 35C12 29.5 21 27 32 27.5C43 28 51 30 54 34C55.5 36.5 53.5 38.5 50.5 38C42 36 22 35.8 14 38.2C11.5 39 9.5 37.6 10 35Z"/></g>
+    <g id="a-feet"><ellipse cx="26" cy="55" rx="3.5" ry="2"/><ellipse cx="38" cy="55" rx="3.5" ry="2"/></g>
+
+    <symbol id="a-wave" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M48 42Q54 38 55 31" stroke="#fff" stroke-width="8.5"/><path d="M48 42Q54 38 55 31" stroke="#2B2530" stroke-width="5.2"/><path d="M48 42Q54 38 55 31" stroke="#FFFBF2" stroke-width="2.4"/>
+        <path d="M16 44Q11 46 11 50" stroke="#fff" stroke-width="8.5"/><path d="M16 44Q11 46 11 50" stroke="#2B2530" stroke-width="5.2"/><path d="M16 44Q11 46 11 50" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0M34 39q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="27" cy="43" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="27.6" cy="42.2" r=".7" fill="#fff"/>
+      <ellipse cx="37" cy="43" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="37.6" cy="42.2" r=".7" fill="#fff"/>
+      <path d="M30 46.5q2 2 4 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="23.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+
+    <!-- Content / listening: arms relaxed, soft smile -->
+    <symbol id="a-calm" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M16 44Q11 46 11 50M48 44Q53 46 53 50" stroke="#fff" stroke-width="8.5"/><path d="M16 44Q11 46 11 50M48 44Q53 46 53 50" stroke="#2B2530" stroke-width="5.2"/><path d="M16 44Q11 46 11 50M48 44Q53 46 53 50" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="27" cy="43" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="27.6" cy="42.2" r=".7" fill="#fff"/>
+      <ellipse cx="37" cy="43" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="37.6" cy="42.2" r=".7" fill="#fff"/>
+      <path d="M30.5 46.5q1.5 1.4 3 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="23.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+
+    <symbol id="a-cheer" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#fff" stroke-width="8.5"/>
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0M34 39q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M25 44l2-2.2 2 2.2M35 44l2-2.2 2 2.2" fill="none" stroke="#2B2530" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M30 46q2 3.4 4 0Z" fill="#2B2530" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+      <ellipse cx="23.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+      <path d="M7.5 16.8Q7.5 21 11.7 21Q7.5 21 7.5 25.2Q7.5 21 3.3 21Q7.5 21 7.5 16.8Z M57 16.0Q57 19.5 60.5 19.5Q57 19.5 57 23.0Q57 19.5 53.5 19.5Q57 19.5 57 16.0Z" fill="#FFD45C" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- Squash and stretch keys of the cheer, without its drawn sparkles -->
+    <symbol id="a-cheer-plain" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#fff" stroke-width="8.5"/>
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M16 42Q10 37 10 30M48 42Q54 37 54 30" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M25 44l2-2.2 2 2.2M35 44l2-2.2 2 2.2" fill="none" stroke="#2B2530" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M30 46q2 3.4 4 0Z" fill="#2B2530" stroke="#2B2530" stroke-width="1" stroke-linejoin="round"/>
+      <ellipse cx="23.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+
+    <!-- Sad: slumped, tuna drooping, brows up in the middle, eyes down, arms hanging -->
+    <symbol id="a-sad" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="13" ry="2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><use href="#a-feet"/><use href="#a-rice" transform="translate(0 1.5)"/><use href="#a-fish" transform="translate(0 4) rotate(5 32 34)"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M16.5 46Q14 50 15 54M47.5 46Q50 50 49 54" stroke="#fff" stroke-width="8.5"/><path d="M16.5 46Q14 50 15 54M47.5 46Q50 50 49 54" stroke="#2B2530" stroke-width="5.2"/><path d="M16.5 46Q14 50 15 54M47.5 46Q50 50 49 54" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice" transform="translate(0 1.5)"/></g>
+      <path d="M23 51q1.5-1 3 0M38 51.5q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g transform="translate(0 4) rotate(5 32 34)">
+        <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+        <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <path d="M24 43.2L28 42M40 43.2L36 42" fill="none" stroke="#2B2530" stroke-width="1.3" stroke-linecap="round"/>
+      <ellipse cx="27" cy="46.4" rx="1.6" ry="1.8" fill="#2B2530"/><ellipse cx="37" cy="46.4" rx="1.6" ry="1.8" fill="#2B2530"/>
+      <path d="M30 50.6q2-1.6 4 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M41.8 47.5q1.4 2.2 0 3.2q-1.4-1 0-3.2Z" fill="#9FD2F5" stroke="#2B2530" stroke-width=".8"/>
+    </symbol>
+
+    <symbol id="a-sleepy" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish" transform="translate(0 2)"/></g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M22.5 51.5q1.5-1 3 0M38.5 52q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g transform="translate(0 2)">
+        <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+        <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <path d="M25 43.5q2 1.6 4 0M35 43.5q2 1.6 4 0" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="32" cy="47" r="1.1" fill="none" stroke="#2B2530" stroke-width="1.2"/>
+      <ellipse cx="23.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M18 49Q24 52.5 30 51M46 49Q40 52.5 34 51" stroke="#fff" stroke-width="8.5"/>
+        <path d="M18 49Q24 52.5 30 51M46 49Q40 52.5 34 51" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M18 49Q24 52.5 30 51M46 49Q40 52.5 34 51" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#z" stroke="#fff" stroke-width="3.5"/><use href="#z" stroke="#2B2530" stroke-width="1.4"/></g>
+    </symbol>
+
+    <!-- Sparkle: fixed sticker yellow or pink, sticker line, white die-cut -->
+    <symbol id="spark-y" viewBox="-10 -10 20 20"><path d="M0-8Q0 0 8 0Q0 0 0 8Q0 0-8 0Q0 0 0-8Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M0-8Q0 0 8 0Q0 0 0 8Q0 0-8 0Q0 0 0-8Z" fill="#FFD45C" stroke="#2B2530" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="spark-p" viewBox="-10 -10 20 20"><path d="M0-8Q0 0 8 0Q0 0 0 8Q0 0-8 0Q0 0 0-8Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M0-8Q0 0 8 0Q0 0 0 8Q0 0-8 0Q0 0 0-8Z" fill="#F28A92" stroke="#2B2530" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+
+    <!-- Rain cloud (sad screen only) -->
+    <symbol id="cloud" viewBox="0 0 108 64">
+      <path d="M24 40a14 14 0 0 1 4-27a20 20 0 0 1 36-4a16 16 0 0 1 22 15a12 12 0 0 1-2 24H28a12 12 0 0 1-4-8Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M24 40a14 14 0 0 1 4-27a20 20 0 0 1 36-4a16 16 0 0 1 22 15a12 12 0 0 1-2 24H28a12 12 0 0 1-4-8Z" fill="#D5D9E2" stroke="#2B2530" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M40 30q6-4 12 0" fill="none" stroke="#AEB5C2" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="drop" viewBox="0 0 8 12"><path d="M4 1Q8 7 4 11Q0 7 4 1Z" fill="#9FD2F5" stroke="#2B2530" stroke-width="1"/></symbol>
+    <symbol id="card-blank" viewBox="0 0 30 20"><rect x="1" y="1" width="28" height="18" rx="3" fill="#fff" stroke="#2B2530" stroke-width="1.5"/><path d="M6 8h14M6 12h9" stroke="#C9C2B4" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <!-- Plate for the ride -->
+    <symbol id="plate" viewBox="0 0 64 16"><ellipse cx="32" cy="8" rx="28" ry="6" fill="#fff" stroke="#2B2530" stroke-width="1.5"/><ellipse cx="32" cy="7" rx="20" ry="3.2" fill="none" stroke="#C9C2B4" stroke-width="1.2"/></symbol>
+    <!-- A stand-in rank badge for the rank-up example (drawn elsewhere in the app) -->
+    <symbol id="badge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#2B2530" stroke-width="2"/><circle cx="32" cy="32" r="25.5" fill="#F1ECE2" stroke="#2B2530" stroke-width="1.5"/><circle cx="32" cy="32" r="14" fill="#7DBF5A" stroke="#2B2530" stroke-width="1.5"/><circle cx="32" cy="32" r="8" fill="#FFFBF2" stroke="#2B2530" stroke-width="1.2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+    <!-- Idea / discovery: eyes wide, mouth open, right arm up pointing -->
+    <symbol id="a-idea" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M48 42Q55 36 54 25M16 44Q11 46 11 50" stroke="#fff" stroke-width="8.5"/>
+        <path d="M48 42Q55 36 54 25M16 44Q11 46 11 50" stroke="#2B2530" stroke-width="5.2"/>
+        <path d="M48 42Q55 36 54 25M16 44Q11 46 11 50" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="27" cy="42.6" r="2.5" fill="#2B2530"/><circle cx="27.9" cy="41.7" r=".9" fill="#fff"/>
+      <circle cx="37" cy="42.6" r="2.5" fill="#2B2530"/><circle cx="37.9" cy="41.7" r=".9" fill="#fff"/>
+      <ellipse cx="32" cy="47.8" rx="1.6" ry="1.9" fill="#2B2530"/>
+      <ellipse cx="23.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46.5" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/>
+    </symbol>
+    <!-- Calm, looking up (shot 2 start) -->
+    <symbol id="a-lookup" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="58.5" rx="14" ry="2.2" fill="#2B2530" opacity=".14"/>
+      <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><use href="#a-feet"/><use href="#a-rice"/><use href="#a-fish"/></g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M16 44Q11 46 11 50M48 44Q53 46 53 50" stroke="#fff" stroke-width="8.5"/><path d="M16 44Q11 46 11 50M48 44Q53 46 53 50" stroke="#2B2530" stroke-width="5.2"/><path d="M16 44Q11 46 11 50M48 44Q53 46 53 50" stroke="#FFFBF2" stroke-width="2.4"/>
+      </g>
+      <g fill="#FFFBF2" stroke="#2B2530" stroke-width="1.5"><use href="#a-feet"/><use href="#a-rice"/></g>
+      <g fill="#D9434F" stroke="#2B2530" stroke-width="1.5" stroke-linejoin="round"><use href="#a-fish"/></g>
+      <path d="M20 35L23 30.5M42 34.5L44.5 30.5" stroke="#F28A92" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="27.4" cy="42" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="28" cy="41.2" r=".7" fill="#fff"/>
+      <ellipse cx="37.4" cy="42" rx="1.8" ry="2.2" fill="#2B2530"/><circle cx="38" cy="41.2" r=".7" fill="#fff"/>
+      <path d="M31 47h2.4" fill="none" stroke="#2B2530" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="23.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><ellipse cx="40.5" cy="46" rx="2.2" ry="1.2" fill="#FF9BB0" opacity=".8"/><path d="M23 49q1.5-1 3 0M38 50q1.5-1 3 0" fill="none" stroke="#B9AE9C" stroke-width="1" stroke-linecap="round"/>
+    </symbol>
+    <!-- Lit lightbulb, sticker style -->
+    <symbol id="bulb" viewBox="-32 -36 64 72">
+      <g stroke="#fff" stroke-width="7" stroke-linecap="round" fill="#fff"><path d="M-21-20l-4-4M21-20l4-4M-25 -2h-1M25-2h1M0-29v-1"/><circle cx="0" cy="-6" r="13"/><rect x="-7" y="7" width="14" height="11" rx="2"/></g>
+      <g stroke="#2B2530" stroke-width="2.4" stroke-linecap="round"><path d="M-21-20l-4-4M21-20l4-4M-25 -2h-1M25-2h1M0-27v-2"/></g>
+      <circle cx="0" cy="-6" r="13" fill="#FFD45C" stroke="#2B2530" stroke-width="2"/>
+      <path d="M-5-10q2-5 7-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="-7" y="7" width="14" height="11" rx="2" fill="#C9C2B4" stroke="#2B2530" stroke-width="2"/>
+      <path d="M-7 11.5h14M-7 15h14" stroke="#2B2530" stroke-width="1.4"/>
+    </symbol>
+    <!-- Blank card, no marks -->
+    <symbol id="card-plain" viewBox="0 0 34 24"><rect x="2" y="2" width="30" height="20" rx="3.5" fill="#fff" stroke="#fff" stroke-width="4"/><rect x="2" y="2" width="30" height="20" rx="3.5" fill="#FFFFFF" stroke="#2B2530" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<!-- ======================= Templates ======================= -->
+<template id="t-top">
+  <div class="ob-top">
+    <a class="back" href="#"><svg aria-hidden="true"><use href="#i-back"/></svg>Back</a>
+    <div class="steps" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <a class="skip" href="#">Skip</a>
+    <span class="sr-only step-text"></span>
+  </div>
+</template>
+
+<template id="t-3">
+  <div class="ob-main">
+    <div class="nigi-row">
+      <div class="nigi is-listening" aria-hidden="true"><svg class="mascot"><use href="#a-calm"/></svg></div>
+      <p class="bubble tail-left three" role="status"><span class="sr-only">Nigi says: </span><span class="say"></span></p>
+    </div>
+    <h1>Pick a daily goal</h1>
+    <p class="body">A goal you'll hit most days beats a big one you won't. You can change it in Settings.</p>
+    <div class="goals" role="radiogroup" aria-label="Daily goal">
+      <div class="goal" role="radio" data-xp="50"><span class="radio"></span><span><span class="xp">50 XP a day</span><br><span class="eg">About 5 cards, 2 minutes</span></span></div>
+      <div class="goal" role="radio" data-xp="100"><span class="radio"></span><span><span class="xp">100 XP a day</span><br><span class="eg">About 10 cards, 4 minutes</span></span></div>
+      <div class="goal" role="radio" data-xp="200"><span class="radio"></span><span><span class="xp">200 XP a day</span><br><span class="eg">About 20 cards, 7 minutes</span></span></div>
+      <div class="goal" role="radio" data-xp="300"><span class="radio"></span><span><span class="xp">300 XP a day</span><br><span class="eg">About 30 cards, 10 minutes</span></span></div>
+    </div>
+    <p class="note">Reviewing a card earns 10 XP. Writing one earns 15.</p>
+  </div>
+  <div class="ob-foot"><a class="btn btn-primary" href="#">Continue</a></div>
+</template>
+
+<template id="t-4">
+  <div class="ob-main">
+    <div class="nigi-row">
+      <div class="nigi is-listening" aria-hidden="true"><svg class="mascot"><use href="#a-calm"/></svg>
+        <svg class="spark" style="right:-4px;top:2px;width:16px;height:16px"><use href="#spark-y"/></svg></div>
+      <p class="bubble tail-left three" role="status"><span class="sr-only">Nigi says: </span><span class="say">Psychology is interesting. Brains studying brains.</span></p>
+    </div>
+    <h1>What are you studying?</h1>
+    <p class="body">Pick as many as you like. They'll be name ideas for your decks.</p>
+    <div class="chips"></div>
+    <div class="addrow">
+      <label for="other">Something else</label>
+      <div class="row"><input class="input" id="other" placeholder="German"><button class="btn btn-secondary" type="button">Add</button></div>
+      <p class="helper" id="other-help"></p>
+    </div>
+  </div>
+  <div class="ob-foot"><a class="btn btn-primary" href="#">Continue</a></div>
+</template>
+
+<template id="t-hold">
+  <div class="ob-main">
+    <div class="hold-nigi">
+      <div class="nigi" aria-hidden="true"><svg class="mascot"><use href="#a-calm"/></svg></div>
+      <p class="bubble tail-up" role="status"><span class="sr-only">Nigi says: </span><span class="say">Nice. One last thing.</span></p>
+    </div>
+    <div class="hold-area">
+      <div class="hold-wrap">
+        <div class="hold-unit">
+          <svg viewBox="0 0 172 172" aria-hidden="true"><circle cx="86" cy="86" r="84" fill="none" stroke="var(--rule)" stroke-width="4"/><circle class="fill" cx="86" cy="86" r="84" fill="none" stroke="var(--progress)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 528"/></svg>
+          <button class="hold-btn" type="button" aria-describedby="hold-desc">Hold here</button>
+        </div>
+      </div>
+      <span class="sr-only" id="hold-desc">Press and hold, or press to continue.</span>
+      <p class="hold-help" role="status"></p>
+      <button class="tap-instead" type="button" hidden>Tap to continue instead</button>
+    </div>
+  </div>
+  <div class="ob-foot"></div>
+</template>
+
+<!-- ======================= Mode: intro sheet ======================= -->
+<div id="sheet-in" class="sheet-page" hidden>
+  <header>
+    <h1 class="sh">Nigi's intro story</h1>
+    <p>Five short video shots, about 32 seconds, played full screen before the questions. The drawings stand in for the video: they are the start and end frames the shots are generated from (nigi-intro-shots.json). Nigi's lines are app text over the video, never in it. Skip is always there and gets focus first; a tap shows the next line.</p>
+    <nav class="switch" aria-label="Sheets"><a href="?sheet=intro" aria-current="page">Intro story</a><a href="?">Questions and hold</a><a href="?sheet=moments">Nigi in the app</a></nav>
+  </header>
+  <div class="phones">
+    <figure><div class="phone" data-src="intro=1&focus=1"></div><figcaption>Shot 1, hello (5 s, Morning cream). Nigi waves. Skip has focus on arrival; the story bar shows where you are.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=1&t=out"></div><figcaption>Lights out (code, 600 ms): a circle closes on Nigi to Night. No video needed for the change of colour.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=2&cap=2"></div><figcaption>Shot 2, forgetting (6 s, Night). The cards fade before Nigi can catch them. The only sad beat.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=3&cap=2"></div><figcaption>Shot 3, discovery (6 s, Night). The bulb pops on; the background stays Night inside the shot.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=3&t=on"></div><figcaption>Lights on (code, 600 ms): a circle opens from the bulb to Sunlight. Shot 4 starts on the same pose.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=4&cap=2"></div><figcaption>Shot 4, spaced repetition (7 s, Sunlight). Three cards fly out and come back, each gap longer.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=5&cap=2"></div><figcaption>Shot 5, let's start (6 s). Nigi settles calm; then drawn Nigi moves into the goal screen.</figcaption></figure>
+    <figure><div class="phone" data-src="intro=4&rm=1"></div><figcaption>Reduced motion (and the look of the fallback still): no video, the end pose, both lines together, and Next. Skip stays.</figcaption></figure>
+  </div>
+</div>
+
+<!-- ======================= Mode: questions and hold ======================= -->
+<div id="sheet-ob" class="sheet-page" hidden>
+  <header>
+    <h1 class="sh">Nigi's setup and the hold</h1>
+    <p>After the story: two questions with Nigi cheering you on, then the hold finale. Skip on the questions goes to Today and saves nothing. The finale has Back but no Skip: Yes is the one way forward.</p>
+    <nav class="switch" aria-label="Sheets"><a href="?sheet=intro">Intro story</a><a href="?" aria-current="page">Questions and hold</a><a href="?sheet=moments">Nigi in the app</a></nav>
+  </header>
+  <div class="phones">
+    <figure><div class="phone" data-src="screen=goal"></div><figcaption>Step 1 of 2. Nigi lands here from the intro and asks. 100 XP is picked to start.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=goal&pick=300"></div><figcaption>After picking 300 XP: a nod-hop and an answer. The bubble keeps its box, so the rows don't move.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=subjects&arrive=1"></div><figcaption>Step 2 of 2, on arrival: a small cheer and "Good job." The good-job beat the user asked for.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=subjects"></div><figcaption>Psychology was just picked, so Nigi answers it with its own line and one sparkle.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=subjects&full=1"></div><figcaption>Twelve picked, one 40 characters long (it wraps). The rest are off until one is unpicked.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=hold"></div><figcaption>The finale. Nigi above, "Hold here" in the centre. The ring sits 10px outside the button.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=hold&state=holding"></div><figcaption>Holding, about 60%: the ring fills, button and ring grow together, Nigi crouches. "Keep going."</figcaption></figure>
+    <figure><div class="phone" data-src="screen=hold&state=escape"></div><figcaption>After a second early release: the helper and "Tap to continue instead". Keyboard and screen readers never need to hold.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=hold&state=ready"></div><figcaption>The hold is done: Nigi cheers and the question appears. Focus goes to Yes, the only way forward.</figcaption></figure>
+    <figure><div class="phone" data-src="screen=hold&state=error"></div><figcaption>If saving fails: one line under Yes, and nothing moves.</figcaption></figure>
+  </div>
+</div>
+
+<!-- ======================= Mode: moments, motion, clips ======================= -->
+<div id="sheet-mo" class="sheet-page" hidden>
+  <header>
+    <h1 class="sh">Nigi in the app</h1>
+    <p>Nigi lives in Today's header, inside the daily goal ring, and turns up on Done and once on Add card. Video is used only in the intro story. Never on Review, never in a form, never as a rank. One line at a time, in the slot under Today's date.</p>
+    <nav class="switch" aria-label="Sheets"><a href="?sheet=intro">Intro story</a><a href="?">Questions and hold</a><a href="?sheet=moments" aria-current="page">Nigi in the app</a></nav>
+  </header>
+  <div class="moments" id="moments"></div>
+
+  <h2 class="sh">Motion vocabulary</h2>
+  <p class="intro">Key poses for each move, then a looped demo (the app plays each move once and stops). Transforms and opacity only, from the feet. Under reduced motion only the last pose shows.</p>
+  <div class="strips" id="strips"></div>
+
+</div>
+
+<!-- ======================= Mode: one screen ======================= -->
+<main id="one" hidden></main>
+
+<script>
+// Mockup wiring only: builds the screens and fragments from the templates. Nothing is saved.
+(function () {
+  const q = new URLSearchParams(location.search);
+  const $ = (s, r = document) => r.querySelector(s);
+  const nigi = (pose, cls = '', extra = '') => `<div class="nigi ${cls}" aria-hidden="true"><svg class="mascot"><use href="#${pose}"/></svg>${extra}</div>`;
+  const GOAL_LINES = { 50: 'Small steps add up. Good choice.', 100: "That's a good idea. Steady wins.", 200: "Ooh, serious. I like it.", 300: 'Big goal. Stop whenever you need to.' };
+  const SUBJECTS = ['Biology', 'Chemistry', 'Physics', 'Maths', 'History', 'Geography', 'English', 'Spanish', 'French', 'Psychology', 'Economics', 'Computer science'];
+  const check = '<svg aria-hidden="true"><use href="#i-check"/></svg>';
+
+  // ---------- Intro ----------
+  const BG = { cream: '#FBEFD9', night: '#232A40', sun: '#FFF1C9' };
+  const W = 1080, H = 1920, NB = 620, NX = (W - NB) / 2, NY = H * 0.4 - NB * 0.62;
+  const pose = (p) => `<svg x="${NX}" y="${NY}" width="${NB}" height="${NB}" viewBox="0 0 64 64"><use href="#${p}"/></svg>`;
+  const card = (x, y, w, r) => `<g transform="rotate(${r} ${x + w / 2} ${y + w * 0.35})"><use href="#card-plain" x="${x}" y="${y}" width="${w}" height="${w * 24 / 34}"/></g>`;
+  const bulb = `<use href="#bulb" x="${W / 2 + 30}" y="${NY - 70}" width="270" height="304"/>`;
+  const FR = {
+    s1s: pose('a-calm'), s1e: pose('a-wave'),
+    s2s: pose('a-lookup') + card(190, 260, 170, -14) + card(720, 180, 160, 12), s2e: pose('a-sad'),
+    s3e: pose('a-idea') + bulb,
+    s4e: pose('a-cheer') + card(175, 330, 160, -16) + card(745, 300, 160, 14) + card(460, 160, 160, -4),
+    s5e: pose('a-calm') + card(745, 905, 150, -3) + card(750, 887, 150, 2) + card(755, 869, 150, 6),
+  };
+  const SHOTS = [
+    { bg: 'cream', s: 's1s', e: 's1e', caps: ["Hi. I'm Nigi.", 'Can I tell you something?'] },
+    { bg: 'night', s: 's2s', e: 's2e', caps: ['You study all night for a test.', "A week later, it's gone. Again."] },
+    { bg: 'night', s: 's2e', e: 's3e', caps: ['Wait.', 'I just found a way to help you.'] },
+    { bg: 'sun', s: 's4e', e: 's4e', caps: ["It's called spaced repetition.", "Each card comes back right before you'd forget it."] },
+    { bg: 'sun', s: 's4e', e: 's5e', caps: ['Short gaps at first, longer ones once it sticks.', "Let's set you up."] },
+  ];
+  SHOTS[3].s = 's4s'; FR.s4s = pose('a-idea') + bulb;
+  function intro(el, p) {
+    const n = Math.min(5, Math.max(1, +p.get('intro') || 1)), sh = SHOTS[n - 1];
+    const rm = p.get('rm') === '1', c2 = p.get('cap') === '2' || rm, t = p.get('t');
+    el.classList.add('intro'); if (rm) el.classList.add('rm');
+    el.style.setProperty('--bg', BG[sh.bg]);
+    if (sh.bg === 'night') el.dataset.dark = '';
+    const frame = c2 ? sh.e : sh.s;
+    const fill = (i) => i < n - 1 ? '100%' : i === n - 1 ? (c2 ? '70%' : '20%') : '0%';
+    let wipe = '';
+    if (t === 'out') wipe = `<div class="wipe" style="--wipe:${BG.cream};--r:34%"></div>`, el.style.setProperty('--bg', BG.night), el.dataset.dark = '';
+    if (t === 'on') wipe = `<div class="wipe" style="--wipe:${BG.sun};--r:30%;clip-path:circle(30% at 66% 22%)"></div>`;
+    const scene = t === 'out' ? FR.s1e : t === 'on' ? FR.s3e : FR[frame];
+    const caps = rm ? sh.caps.map((x) => `<p>${x}</p>`).join('') : `<p>${sh.caps[c2 ? 1 : 0]}</p>`;
+    el.innerHTML = `<button class="next-line" type="button" aria-label="Next line"${rm ? ' hidden' : ''}></button>${wipe}
+      <svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="z-index:${t ? 1 : 0};pointer-events:none">${t === 'on' ? '' : ''}${scene}</svg>
+      <div class="storybar" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<span style="--f:${fill(i)}"></span>`).join('')}</div>
+      <button class="skip-i${p.get('focus') === '1' ? ' is-focus' : ''}" type="button">Skip</button>
+      ${t ? '' : `<div class="icap" aria-hidden="true"><span class="sr-only">Nigi says: </span>${caps}</div>`}
+      <div class="sr-only" aria-live="polite" aria-label="Nigi's intro">Nigi says: ${sh.caps[c2 ? 1 : 0]}</div>
+      ${rm ? '<button class="next-btn" type="button">Next</button>' : ''}
+      ${t ? `<span class="itag">${t === 'out' ? 'Lights out, 300 of 600 ms' : 'Lights on, 250 of 600 ms'}</span>` : ''}`;
+    if (t === 'on') { const sv = $('.scene', el); sv.style.zIndex = 0; $('.wipe', el).style.zIndex = 1; $('.wipe', el).insertAdjacentHTML('afterend', `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="z-index:1;pointer-events:none;clip-path:circle(30% at 66% 22%)">${FR.s4s}</svg>`); }
+    if (t === 'out') { $('.wipe', el).insertAdjacentHTML('afterend', `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="z-index:1;pointer-events:none;clip-path:circle(34% at 50% 40%)">${FR.s1e}</svg>`); $('.scene', el).remove(); }
+  }
+
+  // ---------- Questions and hold ----------
+  function build(ob, p) {
+    const n = ['goal', 'subjects', 'hold'].includes(p.get('screen')) ? p.get('screen') : 'goal';
+    ob.classList.add('ob');
+    ob.dataset.screen = n === 'goal' ? '3' : n === 'subjects' ? '4' : 'hold';
+    const tpl = n === 'goal' ? 't-3' : n === 'subjects' ? 't-4' : 't-hold';
+    ob.innerHTML = $('#t-top').innerHTML + $('#' + tpl).innerHTML;
+    const top = $('.ob-top', ob);
+    top.querySelectorAll('.steps span').forEach((s, i) => { if (i > 1) s.remove(); });
+    const step = n === 'goal' ? 1 : 2;
+    if (n === 'goal') $('.back', top).style.visibility = 'hidden';
+    if (n === 'hold') { $('.steps', top).style.visibility = 'hidden'; $('.skip', top).style.visibility = 'hidden'; }
+    $('.step-text', top).textContent = n === 'hold' ? '' : 'Step ' + step + ' of 2';
+    ob.querySelectorAll('.steps span').forEach((s, i) => { if (i < step) s.classList.add('is-done'); });
+    if (n === 'goal') {
+      const pick = p.get('pick') || '100';
+      ob.querySelectorAll('.goal').forEach((g) => { const on = g.dataset.xp === pick; g.classList.toggle('is-on', on); g.setAttribute('aria-checked', on); });
+      $('.say', ob).textContent = p.has('pick') ? GOAL_LINES[pick] : 'First, a daily goal. What feels doable?';
+      if (p.get('pick')) $('.nigi', ob).insertAdjacentHTML('beforeend', '<svg class="spark" style="right:-4px;top:2px;width:16px;height:16px"><use href="#spark-y"/></svg>');
+    }
+    if (n === 'subjects') {
+      const full = p.get('full') === '1', arrive = p.get('arrive') === '1';
+      const picked = full ? new Set(['Biology','Chemistry','Physics','Maths','History','English','Spanish','Psychology','Economics','Computer science']) : arrive ? new Set() : new Set(['Biology', 'Psychology']);
+      const typed = full ? ['German', 'Pneumonoultramicroscopicsilicovolcanoconi'] : (p.get('dupe') ? ['German'] : []);
+      const all = SUBJECTS.concat(typed);
+      $('.chips', ob).innerHTML = all.map((s) => {
+        const on = picked.has(s) || typed.includes(s);
+        const off = full && !on;
+        return `<button class="chip" type="button" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>${check}${s}</button>`;
+      }).join('');
+      const help = $('#other-help', ob), input = $('.input', ob);
+      input.setAttribute('aria-describedby', 'other-help');
+      if (arrive) { $('.nigi', ob).innerHTML = '<svg class="mascot"><use href="#a-cheer"/></svg>'; $('.nigi', ob).classList.remove('is-listening'); $('.say', ob).textContent = 'Good job. Now, what are you studying?'; }
+      if (p.get('dupe')) { input.value = 'german'; help.textContent = 'Already on your list.'; $('.say', ob).textContent = 'German. Long words, short cards.'; $('.spark', ob) && $('.spark', ob).remove(); }
+      if (full) { help.textContent = "That's 12. Unpick one to add another."; $('.addrow .btn', ob).setAttribute('aria-disabled', 'true'); input.setAttribute('aria-disabled', 'true'); $('.say', ob).textContent = 'Lots to write about. Nice.'; $('.spark', ob) && $('.spark', ob).remove(); }
+    }
+    if (n === 'hold') {
+      const st = p.get('state') || 'idle';
+      if (p.get('none') === '1') $('.say', ob).textContent = 'No problem. You can name decks later.';
+      const unit = $('.hold-unit', ob), fillc = $('.fill', ob), N = $('.hold-nigi .nigi', ob);
+      if (st === 'holding') { unit.style.setProperty('--s', '1.18'); fillc.setAttribute('stroke-dasharray', (528 * 0.6).toFixed(0) + ' 528'); N.classList.add('crouch'); $('.say', ob).textContent = 'Keep going.'; }
+      if (st === 'early' || st === 'escape') $('.hold-help', ob).textContent = 'Keep holding until the ring fills.';
+      if (st === 'escape') $('.tap-instead', ob).hidden = false;
+      if (st === 'ready' || st === 'error') {
+        $('.hold-area', ob).remove();
+        const sp = '<svg class="spark" style="left:-14px;top:6px;width:22px;height:22px"><use href="#spark-y"/></svg><svg class="spark" style="right:-12px;top:-4px;width:16px;height:16px"><use href="#spark-p"/></svg><svg class="spark" style="right:20px;top:-18px;width:14px;height:14px"><use href="#spark-y"/></svg>';
+        N.innerHTML = '<svg class="mascot"><use href="#a-cheer"/></svg>' + sp;
+        $('.hold-nigi .bubble', ob).remove();
+        $('.hold-nigi', ob).insertAdjacentHTML('afterend', '<h1 class="q" id="q">Are you ready to remember everything you learn?</h1>');
+        $('.ob-foot', ob).innerHTML = '<button class="btn btn-primary" type="button" aria-describedby="q" style="outline:2px solid var(--ring);outline-offset:3px">Yes</button>' + '<p class="save-err" role="alert">' + (st === 'error' ? 'Not saved. Try Yes again.' : '') + '</p>';
+      }
+    }
+  }
+
+  // ---------- Moments ----------
+  function ring(pct, pose, label, cls = '') {
+    const c = 2 * Math.PI * 26.5, dash = (c * pct).toFixed(1);
+    const arc = pct > 0 ? `<circle cx="28" cy="28" r="26.5" fill="none" stroke="var(--progress)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${dash} ${c}"/>` : '';
+    return `<div class="ring" role="img" aria-label="${label ? 'Daily goal: ' + label : 'Nigi'}"><div class="rg"><svg class="track" viewBox="0 0 56 56" width="56" height="56">${pct >= 0 ? '<circle cx="28" cy="28" r="26.5" fill="none" stroke="var(--rule)" stroke-width="3"/>' : ''}${arc}</svg>${nigi(pose, cls)}</div>${label ? `<span class="lbl">${label}</span>` : ''}</div>`;
+  }
+  const head = (pct, pose, label, line, cls) => `<div class="t-head"><div><h3>Today</h3><p class="date">Thursday 26 November</p></div>${ring(pct, pose, label, cls)}</div><p class="t-line">${line ? '<span class="sr-only">Nigi says: </span>' + line : ''}</p>`;
+  const study = (due, mins) => `<div class="tile"><p class="tl">Study</p><p class="focal">${due}<small>cards due</small></p><a class="btn btn-primary" href="#">Review ${due} cards</a><p class="mins">${mins}</p></div>`;
+  const firstRun = `<div class="tile"><p class="tl">Get started</p><p class="t-title" style="margin-top:8px">Make your first deck</p><p class="mins">One for each class or unit. Then you write your first card.</p><a class="btn btn-primary" href="#">New deck</a></div>`;
+  const nothing = `<div class="tile"><p class="tl">Study</p><p class="t-title" style="margin-top:8px">Nothing due right now</p><p class="mins">Next card tomorrow at 08:30.</p><a class="btn btn-primary" href="#">Add card</a></div>`;
+  const sparks = '<svg class="spark" style="left:-6px;top:4px;width:16px;height:16px"><use href="#spark-y"/></svg><svg class="spark" style="right:-6px;top:0;width:13px;height:13px"><use href="#spark-p"/></svg><svg class="spark" style="right:6px;top:-10px;width:11px;height:11px"><use href="#spark-y"/></svg>';
+
+  const MOMENTS = [
+    ['<strong>Today, the very first time</strong>, right after Yes: Nigi flies into the ring and waves twice. An existing user meeting Nigi for the first time hears "Hi, I\'m Nigi. Ready to learn?"', head(0, 'a-wave', '0 of 100 XP', "Let's make your first deck.", 'demo-wave') + firstRun],
+    ['<strong>Today, first open of the day</strong>, cards due: one wave. The Study tile is unchanged, so 18 stays the loudest thing.', head(.4, 'a-wave', '40 of 100 XP', 'Ready to learn?') + study(18, 'About 6 minutes.')],
+    ['<strong>Today, later opens</strong>: Nigi blinks once and says nothing.', head(.7, 'a-calm', '70 of 100 XP', '') + study(6, 'About 2 minutes.')],
+    ['<strong>Goal done, cards still due</strong>: a full ring and a true line, never "All done".', head(1, 'a-calm', 'Goal done', 'Goal done today.') + study(6, 'About 2 minutes.')],
+    ['<strong>Late at night (22:00 to 05:00) with cards due</strong>: sleepy, two slow breaths, one z.', head(.2, 'a-sleepy', '20 of 100 XP', "Studying late? I'll keep you company.", 'demo-sleepy') + study(9, 'About 3 minutes.')],
+    ['<strong>Nothing due</strong>, at any hour: sleepy and done.', head(1, 'a-sleepy', 'Goal done', 'All done for today. See you tomorrow.') + nothing],
+    ['<strong>No goal set</strong> (skipped onboarding): Nigi alone, no ring, same line slot.', head(-1, 'a-wave', '', 'Ready to learn?') + study(12, 'About 4 minutes.')],
+    ['<strong>Done, this session crosses the goal</strong>: proud double hop with a ring of sparkles. The highlighter line is the one celebration line; Nigi\'s bubble says something different.',
+      `<div class="dn"><div class="dn-head">${nigi('a-cheer', 'demo-cheer', sparks)}<p class="bubble tail-left"><span class="sr-only">Nigi says: </span>See you tomorrow.</p></div><h3>Session done</h3><p class="celebrate">18 cards reviewed.</p><div class="ledger"><div><span>18 cards reviewed</span><span>+180 XP</span></div><div><span>Everything due, reviewed</span><span>+20 XP</span></div><div class="tot"><span>This session</span><span>+200 XP</span></div></div><div class="goalrow"><div class="gl"><span>Daily goal</span><span>210 XP today, goal 100</span></div><div class="meter"><span style="width:100%"></span></div></div><p class="celebrate"><span class="done-mark">Daily goal done.</span></p></div>`],
+    ['<strong>Done with a rank-up</strong>: the badge plops and Nigi holds still, so there is one move on screen. Nigi stands beside the rank, never as it.',
+      `<div class="dn"><div class="dn-head">${nigi('a-cheer')}<p class="bubble tail-left"><span class="sr-only">Nigi says: </span>Nice session.</p></div><h3>Session done</h3><p class="celebrate">12 cards reviewed.</p><div class="ledger"><div class="tot"><span>This session</span><span>+120 XP</span></div></div><div class="rankup"><svg class="badge" aria-hidden="true"><use href="#badge"/></svg><span><strong>New rank: Cucumber Roll.</strong><br><span class="t-secondary">Level 3</span></span></div><div class="goalrow"><div class="gl"><span>Daily goal</span><span>70 of 100 XP</span></div><div class="meter"><span style="width:70%"></span></div></div></div>`],
+    ['<strong>Add card, your very first card</strong>: a small cheer beside "Added this time", below the form. Focus stays on Front and the form doesn\'t move.',
+      `<p class="fake-label">Front</p><div class="fake-field"></div><p class="fake-label">Back</p><div class="fake-field"></div><a class="btn btn-primary" href="#" style="margin-top:var(--s3)">Save card</a><div class="addhead">${nigi('a-cheer', 'demo-hop')}<p class="bubble tail-left"><span class="sr-only">Nigi says: </span>Your first card. The hard part's done.</p></div><p class="t-secondary" style="margin-top:8px">What is the hippocampus for?</p>`],
+    ['<strong>New deck with your subjects</strong>: no Nigi here, just your onboarding subjects as name ideas. A tap fills the name; you still pick the colour. A chip goes once a deck has that name.',
+      `<p class="fake-label">Your subjects</p><div class="chips" style="margin-top:8px"><button class="chip" type="button" aria-pressed="false">Psychology</button><button class="chip" type="button" aria-pressed="false">Maths</button><button class="chip" type="button" aria-pressed="false">German</button></div><p class="fake-label">Name</p><div class="fake-field" style="display:flex;align-items:center;padding:0 14px;font-size:17px">Biology</div><p class="t-secondary" style="margin-top:8px">Biology is gone from the chips: you already have that deck.</p>`],
+  ];
+
+  function moments() {
+    $('#moments').innerHTML = MOMENTS.map(([cap, html]) => `<figure class="moment"><div class="frame">${html}</div><figcaption>${cap}</figcaption></figure>`).join('');
+    const S = (pose, t, cap, extra = '') => `<figure><div class="cell"><div class="nigi" style="transform:${t}">${'<svg class="mascot"><use href="#' + pose + '"/></svg>'}${extra}</div></div><figcaption>${cap}</figcaption></figure>`;
+    const sp = (x, y, s, c = 'y') => `<svg class="spark" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px"><use href="#spark-${c}"/></svg>`;
+    const live = (pose, cls, extra = '') => `<div class="live" aria-hidden="true"><div class="nigi ${cls}"><svg class="mascot"><use href="#${pose}"/></svg>${extra}</div></div>`;
+    const liveSparks = ['-14px,-18px', '16px,-22px', '22px,4px', '-20px,6px'].map((d, i) => { const [dx, dy] = d.split(','); return `<svg class="spark demo-spark" style="left:32px;top:20px;width:14px;height:14px;--dx:${dx};--dy:${dy};animation-delay:${i * 40}ms"><use href="#spark-${i % 2 ? 'p' : 'y'}"/></svg>`; }).join('');
+    const STRIPS = [
+      ['Cheer', 'Done, screen 5. 580 ms: squash 100, stretch and jump 14px 220, land 100, settle 160 with a small overshoot. Sparkles burst at the peak.', [
+        S('a-calm', 'none', '0 ms'), S('a-cheer-plain', 'scale(1.08,.9)', '100 ms squash'), S('a-cheer-plain', 'translateY(-14px) scale(.96,1.08)', '320 ms peak', sp(-4, 6, 14) + sp(66, 0, 12, 'p')), S('a-cheer-plain', 'scale(1.04,.94)', '420 ms land'), S('a-cheer', 'none', '580 ms settle')], live('a-cheer-plain', 'demo-cheer', liveSparks)],
+      ['Nod-hop', 'A good pick on screens 3 and 4. 360 ms: squash 80, hop 6px 160, land 120. One sparkle by the head.', [
+        S('a-calm', 'none', '0 ms'), S('a-calm', 'scale(1.05,.94)', '80 ms'), S('a-calm', 'translateY(-6px)', '240 ms', sp(62, 0, 13)), S('a-calm', 'none', '360 ms')], live('a-calm', 'demo-hop')],
+      ['Wave', 'Hello on Today. Two swings in 900 ms, the body leaning 2 degrees toward the arm.', [
+        S('a-calm', 'none', '0 ms'), S('a-wave', 'rotate(-3deg)', '225 ms'), S('a-wave', 'rotate(2.5deg)', '450 ms'), S('a-wave', 'rotate(-3deg)', '675 ms'), S('a-wave', 'none', '900 ms')], live('a-wave', 'demo-wave')],
+      ['Sigh-droop', 'Screen 1 only. 2.4 s per sigh, two sighs: shrink 5% and sink 2px, hold, rise. The rain falls twice, then stops.', [
+        S('a-sad', 'none', '0 s'), S('a-sad', 'translateY(2px) scaleY(.95)', '1.1 s'), S('a-sad', 'translateY(2px) scaleY(.95)', '1.4 s hold'), S('a-sad', 'none', '2.4 s')], live('a-sad', 'demo-sigh')],
+      ['Perk-up', 'Clip 1 without video. 1000 ms: the cloud lifts and fades, Nigi stretches, the face turns to a cheer, then a cheer.', [
+        S('a-sad', 'none', '0 ms', `<svg style="position:absolute;left:8px;top:-34px;width:64px;height:38px"><use href="#cloud"/></svg>`), S('a-sad', 'none', '240 ms', `<svg style="position:absolute;left:8px;top:-46px;width:64px;height:38px;opacity:.35"><use href="#cloud"/></svg>`), S('a-calm', 'scaleY(1.08)', '400 ms stretch'), S('a-cheer', 'translateY(-10px)', '700 ms', sp(-4, 4, 13) + sp(66, 0, 11, 'p')), S('a-cheer', 'none', '1000 ms')], ''],
+      ['Proud', 'Goal crossed on Done. Two cheers, the second 10px, with a ring of five sparkles. 1000 ms.', [
+        S('a-cheer-plain', 'translateY(-14px)', '320 ms', sp(-6, 4, 13) + sp(66, 2, 12, 'p')), S('a-cheer-plain', 'none', '560 ms'), S('a-cheer-plain', 'translateY(-10px)', '780 ms', sp(-8, 20, 11, 'p') + sp(70, 22, 11) + sp(32, -14, 12)), S('a-cheer', 'none', '1000 ms')], ''],
+      ['Sleepy', 'Night or done for the day. Breathes in and out over 2.4 s, twice (4.8 s), one z rises, then still.', [
+        S('a-sleepy', 'none', '0 s'), S('a-sleepy', 'scale(1.03)', '1.2 s'), S('a-sleepy', 'none', '2.4 s')], live('a-sleepy', 'demo-sleepy')],
+      ['Hold crouch', 'The hold finale. Nigi squashes lower as the ring fills (1.5 s), springs back on an early release, and cheers when the hold completes.', [
+        S('a-calm', 'none', '0 s'), S('a-calm', 'scale(1.03,.95)', '0.75 s'), S('a-calm', 'scale(1.05,.9)', '1.5 s'), S('a-cheer', 'translateY(-14px) scale(.96,1.08)', 'then cheer', sp(-4, 6, 14) + sp(66, 0, 12, 'p'))], ''],
+    ];
+    $('#strips').innerHTML = STRIPS.map(([h, p, f, l]) => `<section class="strip"><div><h3>${h}</h3><p>${p}</p></div><div class="frames">${f.join('')}${l}</div></section>`).join('');
+
+  }
+
+  const sheet = q.get('sheet');
+  if (q.get('intro')) { const one = $('#one'); one.hidden = false; one.className = 'intro-page'; const el = document.createElement('div'); one.append(el); intro(el, q); one.style.setProperty('--bg', el.style.getPropertyValue('--bg')); }
+  else if (q.get('screen')) { const one = $('#one'); one.hidden = false; build(one, q); }
+  else if (sheet === 'moments') { $('#sheet-mo').hidden = false; moments(); }
+  else {
+    const s = sheet === 'intro' ? $('#sheet-in') : $('#sheet-ob');
+    s.hidden = false;
+    s.querySelectorAll('.phone[data-src]').forEach((f) => {
+      const pp = new URLSearchParams(f.dataset.src);
+      const el = document.createElement('div');
+      el.setAttribute('aria-hidden', 'true'); el.inert = true;
+      f.append(el);
+      if (pp.get('intro')) intro(el, pp); else build(el, pp);
+    });
+  }
+})();
+</script>
+<script src="mockup.js"></script>
+</body>
+</html>

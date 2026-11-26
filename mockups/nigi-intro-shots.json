@@ -1,0 +1,189 @@
+{
+  "title": "Nigi intro story: Higgsfield shot list",
+  "version": "2026-11-26 (chief-officer, after NIGI-4 and NIGI-5)",
+  "plan": "mockups/nigi-onboarding-plan.md#intro-story",
+  "notes": [
+    "Generate the 5 shots separately. Each shot's end image is the next shot's start image (except the cut from shot 3 to 4, where a code 'lights on' transition changes Night to Sunlight, and the cut from shot 1 to 2, where a code 'lights out' transition changes Morning cream to Night).",
+    "Captions are app text (HTML overlay) and are listed here only so the motion lines up with them. Nothing in the video may contain text, letters, numbers or symbols.",
+    "Model: Seedance 2.5 (Higgsfield default; 4-30 s, start_image, end_image, image references, 480p/720p/1080p). Confirm the exact parameter names with the model's own settings (models_get) before the first call; field names below are descriptive.",
+    "If the model has no separate negative prompt field, append the 'avoid' text to the prompt as 'Avoid: ...'.",
+    "Budget: 2-3 takes per shot, about 10-15 generations in all.",
+    "Take acceptance (check every take before keeping it): character matches nigi-sheet.png (red tuna slice with two pink stripes, cream rice block, white die-cut border, dot eyes, pink cheeks); no text or letters; one flat background colour for the whole shot; camera never moves; first and last frames match the start and end images; Nigi inside the middle 70% of the width and the lower 30% of the frame empty.",
+    "After choosing a take: re-encode to H.264 MP4, 720x1280, 24 fps, no audio track, +faststart, at most 450 KB; sample first, middle and last frames in a browser and correct the background colour if it is more than Delta E 2 from the named hex (tag BT.709)."
+  ],
+  "defaults": {
+    "model": "seedance-2.5",
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "generate_audio": false,
+    "camera": "locked, no movement, no zoom, no shake",
+    "image_references": [
+      "mockups/nigi-refs/nigi-sheet.png"
+    ]
+  },
+  "style_block": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly.",
+  "avoid": "text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character",
+  "shots": [
+    {
+      "id": "shot-1-hello",
+      "purpose": "Nigi says hello to you.",
+      "duration": 5,
+      "aspect_ratio": "9:16",
+      "resolution": "720p",
+      "background": {
+        "name": "Morning cream",
+        "hex": "#FBEFD9"
+      },
+      "start_image": "mockups/nigi-refs/s1-start.png",
+      "end_image": "mockups/nigi-refs/s1-end.png",
+      "image_references": [
+        "mockups/nigi-refs/nigi-sheet.png"
+      ],
+      "prompt": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Morning cream background (#FBEFD9) for the whole shot. Nigi stands calmly in the centre, blinks once, does a small happy hop with squash and stretch, then raises its right arm and waves twice at the viewer with a big smile, leaning slightly toward the waving arm. It ends holding the wave pose, smiling at the viewer, exactly matching the end image.",
+      "avoid": "text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character",
+      "generate_audio": false,
+      "captions_app_text": [
+        {
+          "at": 0.4,
+          "text": "Hi. I'm Nigi."
+        },
+        {
+          "at": 2.6,
+          "text": "Can I tell you something?"
+        }
+      ],
+      "into_next": "Code: 'lights out', a circle closes on Nigi to Night #232A40 (600 ms), then 200 ms of Night.",
+      "prompt_with_avoid": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Morning cream background (#FBEFD9) for the whole shot. Nigi stands calmly in the centre, blinks once, does a small happy hop with squash and stretch, then raises its right arm and waves twice at the viewer with a big smile, leaning slightly toward the waving arm. It ends holding the wave pose, smiling at the viewer, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character."
+    },
+    {
+      "id": "shot-2-forgetting",
+      "purpose": "Nigi is sad about always forgetting what was studied for tests.",
+      "duration": 6,
+      "aspect_ratio": "9:16",
+      "resolution": "720p",
+      "background": {
+        "name": "Night",
+        "hex": "#232A40"
+      },
+      "start_image": "mockups/nigi-refs/s2-start.png",
+      "end_image": "mockups/nigi-refs/s2-end.png",
+      "image_references": [
+        "mockups/nigi-refs/nigi-sheet.png"
+      ],
+      "prompt": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Night background (#232A40), dark navy, for the whole shot; Nigi keeps its normal bright colours and white sticker border. Two blank white flashcards with a dark outline and no marks drift slowly down from the top. Nigi looks up, reaches for one with a small hop, but each card fades away into the dark before Nigi can catch it. Nigi slowly slumps down: the body squashes a little, the tuna slice droops and tilts, the arms hang down, the eyebrows tilt up in the middle, the mouth turns into a small frown and one small blue tear appears. It ends slumped and sad, exactly matching the end image, with no cards left.",
+      "avoid": "text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character, rain, clouds, stars, moon, spotlight, light beams",
+      "generate_audio": false,
+      "captions_app_text": [
+        {
+          "at": 0.4,
+          "text": "You study all night for a test."
+        },
+        {
+          "at": 3.2,
+          "text": "A week later, it's gone. Again."
+        }
+      ],
+      "into_next": "Hard cut. Shot 2's end image is shot 3's start image.",
+      "prompt_with_avoid": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Night background (#232A40), dark navy, for the whole shot; Nigi keeps its normal bright colours and white sticker border. Two blank white flashcards with a dark outline and no marks drift slowly down from the top. Nigi looks up, reaches for one with a small hop, but each card fades away into the dark before Nigi can catch it. Nigi slowly slumps down: the body squashes a little, the tuna slice droops and tilts, the arms hang down, the eyebrows tilt up in the middle, the mouth turns into a small frown and one small blue tear appears. It ends slumped and sad, exactly matching the end image, with no cards left. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character, rain, clouds, stars, moon, spotlight, light beams."
+    },
+    {
+      "id": "shot-3-discovery",
+      "purpose": "Nigi discovers spaced repetition: the lightbulb moment.",
+      "duration": 6,
+      "aspect_ratio": "9:16",
+      "resolution": "720p",
+      "background": {
+        "name": "Night",
+        "hex": "#232A40"
+      },
+      "start_image": "mockups/nigi-refs/s2-end.png",
+      "end_image": "mockups/nigi-refs/s3-end.png",
+      "image_references": [
+        "mockups/nigi-refs/nigi-sheet.png"
+      ],
+      "prompt": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Night background (#232A40), dark navy, for the whole shot; the background never changes or lightens. Nigi starts slumped and sad. It sniffs, then suddenly perks up: it stretches tall with squash and stretch, its eyes go wide and round, its mouth opens in a small 'oh', and it points its right arm straight up. At that moment a flat yellow cartoon lightbulb (#FFD45C) with a dark outline, a grey screw base and short dark rays pops into view above and to the right of Nigi's head with a little bounce. The bulb is a flat drawing with no glow. It ends in the surprised pointing pose under the bulb, exactly matching the end image.",
+      "avoid": "text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character, glowing light, light rays filling the background, background colour change, brightening background",
+      "generate_audio": false,
+      "captions_app_text": [
+        {
+          "at": 0.3,
+          "text": "Wait."
+        },
+        {
+          "at": 2.5,
+          "text": "I just found a way to help you."
+        }
+      ],
+      "into_next": "Code: 'lights on', a circle opens from the bulb to Sunlight #FFF1C9 (600 ms). Shot 4 starts on the same pose and bulb on Sunlight.",
+      "prompt_with_avoid": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Night background (#232A40), dark navy, for the whole shot; the background never changes or lightens. Nigi starts slumped and sad. It sniffs, then suddenly perks up: it stretches tall with squash and stretch, its eyes go wide and round, its mouth opens in a small 'oh', and it points its right arm straight up. At that moment a flat yellow cartoon lightbulb (#FFD45C) with a dark outline, a grey screw base and short dark rays pops into view above and to the right of Nigi's head with a little bounce. The bulb is a flat drawing with no glow. It ends in the surprised pointing pose under the bulb, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character, glowing light, light rays filling the background, background colour change, brightening background."
+    },
+    {
+      "id": "shot-4-spaced-repetition",
+      "purpose": "Show the idea: cards come back right before you'd forget them, each gap longer.",
+      "duration": 7,
+      "aspect_ratio": "9:16",
+      "resolution": "720p",
+      "background": {
+        "name": "Sunlight",
+        "hex": "#FFF1C9"
+      },
+      "start_image": "mockups/nigi-refs/s4-start.png",
+      "end_image": "mockups/nigi-refs/s4-end.png",
+      "image_references": [
+        "mockups/nigi-refs/nigi-sheet.png"
+      ],
+      "prompt": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Sunlight background (#FFF1C9), pale warm yellow, for the whole shot. Nigi starts in the surprised pointing pose with the yellow lightbulb above; in the first second the lightbulb shrinks away and disappears. Then three blank white flashcards with a dark outline and no marks pop out beside Nigi and fly away in wide arcs. They come back to Nigi one at a time, and each takes longer than the one before: the first returns quickly, the second after a longer loop, the third after the longest loop. Each time a card returns, Nigi catches it with a happy little hop and a small yellow four-point sparkle appears. It ends cheering with both arms up and happy closed eyes, with the three cards floating in an arc above it, exactly matching the end image.",
+      "avoid": "text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character, arrows, graphs, charts, clocks, timers",
+      "generate_audio": false,
+      "captions_app_text": [
+        {
+          "at": 0.3,
+          "text": "It's called spaced repetition."
+        },
+        {
+          "at": 3.6,
+          "text": "Each card comes back right before you'd forget it."
+        }
+      ],
+      "into_next": "Hard cut. Shot 4's end image is shot 5's start image.",
+      "prompt_with_avoid": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Sunlight background (#FFF1C9), pale warm yellow, for the whole shot. Nigi starts in the surprised pointing pose with the yellow lightbulb above; in the first second the lightbulb shrinks away and disappears. Then three blank white flashcards with a dark outline and no marks pop out beside Nigi and fly away in wide arcs. They come back to Nigi one at a time, and each takes longer than the one before: the first returns quickly, the second after a longer loop, the third after the longest loop. Each time a card returns, Nigi catches it with a happy little hop and a small yellow four-point sparkle appears. It ends cheering with both arms up and happy closed eyes, with the three cards floating in an arc above it, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character, arrows, graphs, charts, clocks, timers."
+    },
+    {
+      "id": "shot-5-lets-start",
+      "purpose": "Nigi is ready and hands off to the onboarding questions.",
+      "duration": 6,
+      "aspect_ratio": "9:16",
+      "resolution": "720p",
+      "background": {
+        "name": "Sunlight",
+        "hex": "#FFF1C9"
+      },
+      "start_image": "mockups/nigi-refs/s4-end.png",
+      "end_image": "mockups/nigi-refs/s5-end.png",
+      "image_references": [
+        "mockups/nigi-refs/nigi-sheet.png"
+      ],
+      "prompt": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Sunlight background (#FFF1C9), pale warm yellow, for the whole shot. Nigi starts cheering with the three blank cards floating above. The cards float down and land in a neat small stack beside Nigi's right foot. Nigi does one more cheerful hop with squash and stretch, then lowers its arms and settles into a calm, friendly standing pose, smiling warmly at the viewer, exactly matching the end image. The last second is calm with only a gentle blink.",
+      "avoid": "text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character",
+      "generate_audio": false,
+      "captions_app_text": [
+        {
+          "at": 0.3,
+          "text": "Short gaps at first, longer ones once it sticks."
+        },
+        {
+          "at": 3.4,
+          "text": "Let's set you up."
+        }
+      ],
+      "into_next": "Code: the video fades (200 ms) while drawn Nigi moves into the goal screen's Nigi spot (400 ms) and the goal screen fades in.",
+      "prompt_with_avoid": "Flat 2D vector sticker animation, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference sheet: a rounded cream rice block (#FFFBF2) with tiny round feet and two short arms, a red tuna slice (#D9434F) draped on top with two diagonal pink stripes (#F28A92), small dot eyes with a white highlight, pink cheeks (#FF9BB0), three small tan curved rice marks (#B9AE9C) on the rice block, a thick constant dark plum-black outline (#2B2530) and a thick white die-cut border around the whole character. Simple shapes, constant line weight, limited flat palette, no shading, no gradients, no texture. Smooth, bouncy cartoon motion with squash and stretch. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred at about 40% of the frame height, within the middle 70% of the width; the lower 30% of the frame stays empty background. The character design never changes and matches the reference image exactly. Solid flat Sunlight background (#FFF1C9), pale warm yellow, for the whole shot. Nigi starts cheering with the three blank cards floating above. The cards float down and land in a neat small stack beside Nigi's right foot. Nigi does one more cheerful hop with squash and stretch, then lowers its arms and settles into a calm, friendly standing pose, smiling warmly at the viewer, exactly matching the end image. The last second is calm with only a gentle blink. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice grain texture, photographic lighting, gradients, glow, bloom, lens flare, depth of field, blur, vignette, background texture or pattern, extra characters, second mascot, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing colours of the character."
+    }
+  ],
+  "totals": {
+    "shots": 5,
+    "video_seconds": 30,
+    "with_code_transitions_seconds": 32,
+    "size_budget": "at most 450 KB per shot, about 2.3 MB in all"
+  }
+}
