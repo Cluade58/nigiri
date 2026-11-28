@@ -1,0 +1,26 @@
+/* R-D2 (mockups/r-d2-plan.md §C): the few Stats rules Tailwind's utilities can't win. The app's CSS is unlayered, so
+   it beats every tw: utility; these rules are unlayered too and only adjust app rules on Stats elements. Loaded with
+   the Stats chunk only. Existing tokens only. */
+
+/* §C6: the answer fills' ink steps over the tile (grades.ts). Midnight's steps sit lower, as the stage fills do. */
+:root, [data-theme="snow"], [data-theme="mist"], [data-theme="cream"] { --grade-hard: 70%; --grade-good: 35%; }
+[data-theme="midnight"] { --grade-hard: 60%; --grade-good: 30%; }
+
+/* §C9: inside ruled rows the focus ring sits 2px inside the row, so the rules above and below stay visible. */
+.stats-screen .stats-row:focus-visible { outline-offset: -2px; }
+
+/* §C3: Missed last time's words are 17px in the Stats rows (the review's label row keeps 15px). Inline, not the label
+   row's inline-flex (the disc has its own column here), so the hidden comma after them joins the name with no space
+   before it: "Missed last time, 3 cards" (D160(11)). */
+.stats-screen .stats-row .missed { font-size: 17px; white-space: normal; display: inline; }
+
+/* §C4: a mixed list's stage pill sits on the tags' line, centred with the tags beside it. */
+.stats-list .tags:has(.stage-pill) { align-items: center; }
+
+/* §C6: the range switch and the chart's slots are native radios over their whole segment. A segment's radio reaches
+   the track's full 48px height (the brief's target), so its 2px Ring sits on the track's edge. */
+.stats-screen .seg-input:focus-visible { outline-offset: 0; }
+.stats-screen .pick-input:focus-visible { outline-offset: -2px; }
+
+/* §C7: the deleted line takes focus as a heading does (app.css: h1[tabindex="-1"]:focus), without a ring. */
+.stats-screen p[tabindex="-1"]:focus { outline: none; }

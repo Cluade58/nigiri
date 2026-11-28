@@ -20,7 +20,7 @@ export function Progress() {
   useArrivalFocus(heading, snap !== undefined && history !== undefined);
   const perDay = useMemo(() => cardsPerDay(history ?? []), [history]);
   // xpOf walks every card and review: only again when they change, not on every minute tick.
-  const xp = useMemo(() => (snap && history ? xpOf(snap.cards, history).total : 0), [snap, history]);
+  const xp = useMemo(() => (snap && history ? xpOf(snap.cards, history, snap.notes).total : 0), [snap, history]);
 
   if (!snap || !history) return <div className="booting" aria-busy="true" />;
   const totals = totalsOf(perDay, snap.cards);
@@ -38,7 +38,7 @@ export function Progress() {
       <div className="progress-grid">
         <div className="p-rail">
           <div className="g-streak">
-            <YouTile xp={xp} perDay={perDay} now={now} onToday={false} />
+            <YouTile xp={xp} perDay={perDay} now={now} />
           </div>
 
           <section className="tile g-cal" aria-labelledby="cal-title">

@@ -22,7 +22,7 @@ export async function installClock(page: Page, time: Date) {
 /** D16: taps within 400 ms of a card or answer appearing do nothing, so wait past it. */
 export const GUARD_WAIT_MS = 450;
 
-export type StoreName = 'decks' | 'cards' | 'reviews' | 'tests' | 'settings';
+export type StoreName = 'decks' | 'notes' | 'cards' | 'reviews' | 'tests' | 'settings';
 
 /** Counts the records in one store of the app's database. */
 export function countRecords(page: Page, store: StoreName): Promise<number> {
@@ -50,7 +50,7 @@ export function readAllStores(page: Page): Promise<Record<StoreName, unknown[]>>
   return page.evaluate(
     () =>
       new Promise<Record<StoreName, unknown[]>>((resolve, reject) => {
-        const names = ['decks', 'cards', 'reviews', 'tests', 'settings'] as const;
+        const names = ['decks', 'notes', 'cards', 'reviews', 'tests', 'settings'] as const;
         const req = indexedDB.open('nigiri');
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
@@ -73,6 +73,26 @@ export function readAllStores(page: Page): Promise<Record<StoreName, unknown[]>>
         };
       }),
   );
+}
+
+/**
+ * R-C1 (D140): every card as stored, with its note's text joined in: `front` and `back` are the card's own
+ * question and answer (faceOf: a reverse card asks the back), plus the note's `origin` and `kind`.
+ */
+export async function cardsWithText(page: Page): Promise<Record<string, unknown>[]> {
+  const { notes, cards } = await readAllStores(page);
+  const byId = new Map((notes as Record<string, unknown>[]).map((n) => [n.id, n]));
+  return (cards as Record<string, unknown>[]).map((c) => {
+    const note = byId.get(c.noteId) ?? {};
+    const rev = c.slot === 'rev';
+    return {
+      ...c,
+      front: rev ? note.back : note.front,
+      back: rev ? note.front : note.back,
+      kind: note.kind,
+      ...(note.origin !== undefined ? { origin: note.origin } : {}),
+    };
+  });
 }
 
 /** From Today: New deck, a name and a colour, Create deck. Ends on Add card in the new deck. */

@@ -2,6 +2,17 @@
 
 Planning and asset preparation only. Nothing is built, installed, generated or committed. Mockup: [nigi-onboarding.html](nigi-onboarding.html) (`?sheet=intro` the intro storyboard, `?` the onboarding sheet, `?sheet=moments` the everyday moments; one screen at phone size with `?intro=1…5`, `?screen=goal|subjects|hold`; `&theme=mist|cream|midnight`). Shot list: [nigi-intro-shots.json](nigi-intro-shots.json). Reference frames: [nigi-refs/](nigi-refs/). Decisions D87–D95 (first version) and **D96–D104 (this revision)** in [PROJECT-STATE.md](../PROJECT-STATE.md).
 
+## Build changes (2026-11-26, after the clips; these win over anything below)
+
+The user said "lets go for the full onboarding version" and changed five things. Decisions D105–D112 in [PROJECT-STATE.md](../PROJECT-STATE.md).
+
+1. **Backgrounds (D106):** shots 1, 4, 5 on **Snow `#F5F7FC`**, shots 2, 3 on **Ink `#17243C`** (Morning cream, Night and Sunlight are gone). Lights out Snow → Ink, lights on Ink → Snow. Questions and finale on the page colour; onboarding always uses Ink + Cobalt + Snow.
+2. **Rain (D107):** shot 2 has a grey cloud and rain; it keeps raining at the start of shot 3 and stops when the bulb pops. The fallback draws it in code.
+3. **Captions (D108):** big bold app text, no bubble, word-by-word pop. Lines: 1 "Have you ever felt like you forget **everything**?" · 2 "You study all night for the test…" / "…and a week later, it's gone." · 3 "Wait. What if you didn't have to forget?" · 4 "It's called **spaced repetition**." / "Each card comes back right before you'd forget it." · 5 "Short gaps at first. Longer ones once it sticks." / "Let's set you up." Clips at 1.25×. Tap moves on, Skip stays.
+4. **Finale (D109):** hold → "Are you ready to remember everything you learn?" → Yes (saves) → the page fills upwards with Cobalt → Nigi pops in cheering → Today. Replaces the circle from Yes and the fly-into-ring.
+5. **Effects (D110), plain CSS/TS, no new dependency:** Frequency Selector feel for the goal, chips bursting into yellow and pink sparkles, Pop Stepper dots, Morphing Button from the hold button into the question card.
+6. **Clips (D111):** `tools/clips.mjs` holds the one source constant (take1 now, take2 later) and re-encodes to `public/nigi/`, at most 450 KB each; the drawn fallback works with none.
+
 ## What changed on 2026-11-26 (the user's review)
 
 1. **An animated intro story comes first**, longer than 5 s, "an animation video type of thing at the start": Nigi waves hello; the scene goes dark; Nigi is sad, "always forgetting your information for tests, never remembering"; Nigi discovers spaced repetition ("I just found out I can create a spaced repetition system to help you"), for short- and long-term memory; then it hands off into the onboarding.

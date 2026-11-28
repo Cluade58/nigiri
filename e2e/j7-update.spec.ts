@@ -68,6 +68,8 @@ test('J7: a new version waits until every window has closed, then runs on the ne
   build('A', dir);
   const server = await serve(dir);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // Past Nigi's onboarding (D112), like the other journeys (playwright.config.ts storageState).
+  await context.addInitScript(() => localStorage.setItem('nigiri-onboarded', '1'));
   try {
     // Version A installs and takes control from the second load.
     const page = await context.newPage();

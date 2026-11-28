@@ -40,10 +40,43 @@ export function BackIcon() {
   );
 }
 
+/** R-D2 (D157): BackIcon mirrored, in its stroke (the Stats readout's Later day / Later week). */
+export function ForwardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
 export function CloseIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+/**
+ * R-D1 (D150): the "i" of the review's (i) button, in CloseIcon's stroke. The 24px ring around it is CSS (the
+ * button's .info-ring), so the press fill and the focus outline follow the ring. The button has the name.
+ */
+export function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 11v5.5" />
+      <path d="M12 7.6v.01" />
+    </svg>
+  );
+}
+
+/** R-A (D135): ⋯, the review's per-card menu. Three dots in the icon stroke; the button has the name. */
+export function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="19" cy="12" r="1" fill="currentColor" />
     </svg>
   );
 }
@@ -132,6 +165,56 @@ export function StepCheck() {
   return (
     <svg className="gs-check" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M3.5 8.5l3 3 6-6.5" />
+    </svg>
+  );
+}
+
+/** R-B (plan §3): the format bar's glyphs, 18px in a 24 box, beside their words. */
+export function BoldIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="fmt-glyph is-bold">
+      <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />
+    </svg>
+  );
+}
+
+export function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="fmt-glyph">
+      <circle cx="5" cy="6" r="1" fill="currentColor" />
+      <circle cx="5" cy="12" r="1" fill="currentColor" />
+      <circle cx="5" cy="18" r="1" fill="currentColor" />
+      <path d="M9 6h11M9 12h11M9 18h11" />
+    </svg>
+  );
+}
+
+/** R-C3 (D154, §11.1): Make blank's glyph, "[…]": two brackets and three dots, in the format bar's stroke. */
+export function BlankIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="fmt-glyph">
+      <path d="M8 5H5v14h3M16 5h3v14h-3" />
+      <circle cx="8.5" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="15.5" cy="12" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function PreviewIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="fmt-glyph">
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M7 12h10" />
+    </svg>
+  );
+}
+
+/** The check in Paste a list's Add box (the picked-chip look: the check carries the state). */
+export function BoxCheck() {
+  return (
+    <svg className="box-check" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 8.5l3 3 7-7" />
     </svg>
   );
 }

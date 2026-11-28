@@ -38,12 +38,21 @@ test('J9: Added list, You tile, formatting and XP on Done', async ({ page }) => 
   await page.getByRole('link', { name: 'Close' }).click();
   await page.getByRole('link', { name: 'Today', exact: true }).click();
 
-  // Today: Getting started has two steps done, and the You tile is at level 1 with 60 XP.
+  // Today: Getting started has two steps done and holds the streak's place until the first review (R-E); the
+  // Goal + rank tile is at level 1 with 60 XP, and its rank row opens Progress, whose You tile adds what's left
+  // to level 2 and how to start a streak.
   await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible();
+  const rank = page.getByRole('region', { name: 'Rice Grain' });
+  await expect(rank).toContainText('Level 1, 60\u00A0XP');
+  // Checked once the level shows, so the review history (which a Streak tile would wait on) has loaded.
+  await expect(page.getByRole('region', { name: /in a row|start a streak/ })).toHaveCount(0);
+  await rank.getByRole('link', { name: /See progress$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
   const you = page.getByRole('region', { name: 'Rice Grain' });
   await expect(you).toContainText('Level 1, 60\u00A0XP');
   await expect(you).toContainText('40\u00A0XP to level 2');
   await expect(you).toContainText('Review a card to start a streak.');
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
 
   // Review all four; the formatted card renders bold and a list on the answer.
   await page.getByRole('main').getByRole('link', { name: 'Review 4 cards' }).click();
@@ -72,8 +81,9 @@ test('J9: Added list, You tile, formatting and XP on Done', async ({ page }) => 
   await expect(ledger.getByText('Up to level 2.')).toBeVisible();
   await page.getByRole('link', { name: 'Back to home' }).click();
 
-  // Back on Today: Getting started is gone after the first review, and the You tile says level 2.
+  // Back on Today: Getting started is gone after the first review, the Streak tile has its place, and Goal + rank
+  // says level 2.
   await expect(page.getByRole('heading', { name: 'Getting started' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Rice Grain' })).toContainText('Level 2, 120\u00A0XP');
-  await expect(page.getByRole('region', { name: 'Rice Grain' })).toContainText('1\u00A0day in a row');
+  await expect(page.getByRole('region', { name: '1\u00A0day in a row' })).toContainText('Best: 1\u00A0day');
 });

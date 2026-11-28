@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rating } from 'ts-fsrs';
 import { addCard, saveRating, saveTestPlan, snapshotOf } from '../src/lib/saves';
-import { fitLine, planLine, raiseTo, relativeDay, shortWhen, studiedLine, testScreenFit, whenLine } from '../src/lib/testCopy';
+import { fitLine, planLine, raiseTo, relativeDay, shortWhen, studiedLine, testScreenFit, whenLine, withAside } from '../src/lib/testCopy';
 import { fitCheck } from '../src/lib/testMode';
 import { T0, freshDb, putDeck, scheduler } from './helpers';
 
@@ -35,19 +35,24 @@ describe('studied and the plan', () => {
     expect(plain(studiedLine(1, 1))).toBe('All 1 card studied');
   });
 
+  it('"2 set aside" never splits across lines (UI-CRIT-19I 2), and says nothing at zero', () => {
+    expect(withAside('30 of 33 studied', 2)).toBe(`30 of 33 studied, 2${NB}set${NB}aside`);
+    expect(withAside('12 cards', 0)).toBe('12 cards');
+  });
+
   it('says today\'s share and the last day for new cards', () => {
     // 10 new, 5 days left (Saturday): 2 today, all by Friday.
-    expect(planLine({ unseen: 10, share: 2, daysLeft: 5 }, '2026-11-14', T0)).toBe('10 not studied yet: 2 today, all by Friday');
+    expect(planLine({ unseen: 10, shown: 2, daysLeft: 5 }, '2026-11-14', T0)).toBe('10 not studied yet: 2 today, all by Friday');
     // 13 days away: the day before is named by its date.
-    expect(plain(planLine({ unseen: 5, share: 1, daysLeft: 13 }, '2026-11-22', T0))).toBe('5 not studied yet: 1 today, all by Nov 21');
+    expect(plain(planLine({ unseen: 5, shown: 1, daysLeft: 13 }, '2026-11-22', T0))).toBe('5 not studied yet: 1 today, all by Nov 21');
     // Two days away: the day before is tomorrow.
-    expect(planLine({ unseen: 10, share: 5, daysLeft: 2 }, '2026-11-11', T0)).toBe('10 not studied yet: 5 today, all by tomorrow');
+    expect(planLine({ unseen: 10, shown: 5, daysLeft: 2 }, '2026-11-11', T0)).toBe('10 not studied yet: 5 today, all by tomorrow');
     // The share is everything left (the test is today or tomorrow).
-    expect(planLine({ unseen: 5, share: 5, daysLeft: 1 }, '2026-11-10', T0)).toBe('5 not studied yet, all due today');
+    expect(planLine({ unseen: 5, shown: 5, daysLeft: 1 }, '2026-11-10', T0)).toBe('5 not studied yet, all due today');
     // Today's share already studied.
-    expect(planLine({ unseen: 8, share: 0, daysLeft: 4 }, '2026-11-13', T0)).toBe('8 not studied yet: none left today, all by Thursday');
+    expect(planLine({ unseen: 8, shown: 0, daysLeft: 4 }, '2026-11-13', T0)).toBe('8 not studied yet: none left today, all by Thursday');
     // Every card studied: no plan line.
-    expect(planLine({ unseen: 0, share: 0, daysLeft: 3 }, '2026-11-12', T0)).toBeNull();
+    expect(planLine({ unseen: 0, shown: 0, daysLeft: 3 }, '2026-11-12', T0)).toBeNull();
     expect(planLine(null, '2026-11-12', T0)).toBeNull();
   });
 });

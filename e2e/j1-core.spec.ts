@@ -5,6 +5,17 @@
 import { expect, test } from '@playwright/test';
 import { MONDAY_10AM, addCards, countRecords, createDeck, installClock, rate, showAnswer } from './helpers';
 
+/**
+ * Save changes hasn't moved. R-C2 pass 2 (D146(2)): Save changes sits in a footer stuck to the sheet's bottom, so a
+ * line grows it upward; with the sheet scrolled to its end the sheet scrolls by as much (src/screens/EditSheet.tsx,
+ * saveHold). A scroll offset is a whole pixel, so y may differ by under 1px. Everything else is exact.
+ */
+function sameSpot(now: { x: number; y: number; width: number; height: number } | null, at: { x: number; y: number; width: number; height: number } | null) {
+  expect(now && at).toBeTruthy();
+  expect({ x: now!.x, width: now!.width, height: now!.height }).toEqual({ x: at!.x, width: at!.width, height: at!.height });
+  expect(Math.abs(now!.y - at!.y)).toBeLessThan(1);
+}
+
 test('J1: make a deck and three cards, review them, and everything survives a reload', async ({ page }) => {
   await installClock(page, MONDAY_10AM);
   await page.goto('./#/');
@@ -79,10 +90,11 @@ test('J1: make a deck and three cards, review them, and everything survives a re
   // A tap on the scrim, at the top corner (outside the sheet at every width).
   await page.mouse.click(8, 8);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('status')).toHaveText(note);
+  // R-B: the sheet also has the note under Front (a polite status), so the line is picked by its words.
+  await expect(sheet.getByRole('status').filter({ hasText: 'Not closed' })).toHaveText(note);
   expect(await focusInSheet()).toBe(true);
   await expect(sheet.getByRole('heading', { name: 'Edit card' })).toBeFocused();
-  expect(await save.boundingBox()).toEqual(at);
+  sameSpot(await save.boundingBox(), at);
   // From that heading, Shift+Tab wraps to the sheet's last control and Tab back to its first (CR-2 m2).
   await page.keyboard.press('Shift+Tab');
   await expect(sheet.getByRole('button', { name: 'Delete card' })).toBeFocused();
@@ -90,11 +102,14 @@ test('J1: make a deck and three cards, review them, and everything survives a re
   await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
   // Escape, its keyboard twin, does the same.
   await sheet.getByLabel('Front').focus();
+  // R-C2: the sheet can now be full height and scroll; focusing Front may scroll it, so Save is measured here.
+  const beforeEscape = await save.boundingBox();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('status')).toHaveText(note);
+  // R-B: the sheet also has the note under Front (a polite status), so the line is picked by its words.
+  await expect(sheet.getByRole('status').filter({ hasText: 'Not closed' })).toHaveText(note);
   expect(await focusInSheet()).toBe(true);
-  expect(await save.boundingBox()).toEqual(at);
+  sameSpot(await save.boundingBox(), beforeEscape);
   // Cancel is the way out, and nothing was saved.
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet).toHaveCount(0);

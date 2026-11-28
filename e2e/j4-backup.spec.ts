@@ -19,7 +19,8 @@ test('J4: export and restore round-trip; bad files change nothing; theme and dra
   await showAnswer(page);
   await rate(page, 'Good');
   await page.getByRole('link', { name: /End session/ }).click();
-  await page.getByRole('link', { name: /Biology/ }).first().click();
+  // R-A (D133): Today now also offers "Continue Biology" for that session, so open the deck from its row.
+  await page.getByRole('region', { name: 'Decks' }).getByRole('link', { name: /Biology/ }).click();
   await page.getByRole('link', { name: /Add a test/ }).click();
   await page.getByLabel('Test date').fill('2026-11-14');
   await page.getByRole('button', { name: 'More minutes' }).click();
@@ -52,7 +53,7 @@ test('J4: export and restore round-trip; bad files change nothing; theme and dra
   // A chosen theme and a half-typed card live outside the database.
   await page.getByRole('radio', { name: /Midnight/ }).check();
   await page.getByRole('link', { name: 'Today', exact: true }).click();
-  await page.getByRole('link', { name: /Biology/ }).first().click();
+  await page.getByRole('region', { name: 'Decks' }).getByRole('link', { name: /Biology/ }).click();
   await page.getByRole('link', { name: 'Add card' }).click();
   await page.getByLabel('Front').fill('Half a card');
   await page.goto('./#/');
@@ -86,7 +87,7 @@ test('J4: export and restore round-trip; bad files change nothing; theme and dra
 
   // The good file: the confirm says what's replaced, then everything round-trips.
   await page.locator('input[type="file"]').setInputFiles(file);
-  const dialog = page.getByRole('dialog', { name: 'Replace everything on this phone?' });
+  const dialog = page.getByRole('dialog', { name: 'Replace everything in this browser?' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(
     "Your 2 decks and 2 cards here are replaced by the backup's 1 deck and 2 cards. Export first if you want to keep what's here.",

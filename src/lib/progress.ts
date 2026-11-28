@@ -60,8 +60,8 @@ export interface CalendarCell {
   isFuture: boolean;
 }
 
-/** Monday = 0 … Sunday = 6, for a local day key. */
-function weekdayMon0(key: string): number {
+/** Monday = 0 … Sunday = 6, for a local day key (R-D2's 90-day weeks use it too). */
+export function weekdayMon0(key: string): number {
   const p = parseDayKey(key)!;
   return (new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() + 6) % 7;
 }

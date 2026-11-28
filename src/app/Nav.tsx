@@ -9,6 +9,7 @@ import { deckStyle } from '../components/deckStyle';
 import { RankIcon } from '../components/RankIcon';
 import { cards } from '../lib/copy';
 import { computeDue } from '../lib/queue';
+import { notesTodayOf } from '../lib/snapshot';
 import { orderDecks } from '../lib/today';
 import { levelOf, xpOf } from '../lib/xp';
 import { useMediaQuery, useNow, useReviewHistory, useSnapshot } from './hooks';
@@ -27,7 +28,8 @@ const TABS: readonly { tab: Tab; to: string; label: string; icon: () => ReactNod
 /** Which tab a screen belongs to; null where the tab bar hides (Review, Done, forms, the test screen). */
 export function tabOf(path: string): Tab | null {
   if (path === '/') return 'today';
-  if (path === '/decks' || /^\/deck\/[^/]+$/.test(path)) return 'decks';
+  // R-D2 §C1: a deck's Stats page and its card lists are the Decks tab too.
+  if (path === '/decks' || /^\/deck\/[^/]+(\/stats(\/[^/]+)?)?$/.test(path)) return 'decks';
   if (path === '/progress') return 'progress';
   if (path === '/settings' || path === '/settings/how') return 'settings';
   return null;
@@ -126,10 +128,14 @@ function Sidebar({ current, path, inert }: { current: Tab | null; path: string; 
   // minute (useNow), which gives a new cards array, so this recounts about once a minute and after
   // any card or review change, not on every render.
   const cardList = snap?.cards;
-  const rank = useMemo(() => (cardList && history ? levelOf(xpOf(cardList, history).total) : null), [cardList, history]);
+  const noteList = snap?.notes;
+  const rank = useMemo(
+    () => (cardList && noteList && history ? levelOf(xpOf(cardList, history, noteList).total) : null),
+    [cardList, noteList, history],
+  );
   const view = useMemo(() => {
     if (!snap) return null;
-    const due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, now }).due.length;
+    const due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, notesToday: notesTodayOf(snap, now), now }).due.length;
     return { due, decks: orderDecks(snap.decks, snap.tests, now) };
   }, [snap, now]);
   const deckMatch = /^\/deck\/([^/]+)/.exec(path);

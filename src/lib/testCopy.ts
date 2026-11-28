@@ -34,6 +34,12 @@ function dayName(key: string, now: Date): string {
   return `${format(date, 'MMM')}${NBSP}${format(date, 'd')}`;
 }
 
+/** The delete-deck dialog's test line (v3 A2): "the test on Friday, Nov 28". */
+export function testOnLine(testDate: string): string {
+  const date = keyToLocalDate(testDate);
+  return `the test on ${format(date, 'EEEE')}, ${format(date, 'MMM')}${NBSP}${format(date, 'd')}`;
+}
+
 /** The when line: "Test today", "Test tomorrow", "Test Friday, in 3 days", "Test Nov 23, in 13 days". */
 export function whenLine(testDate: string, now: Date): string {
   const d = daysUntil(testDate, now);
@@ -72,18 +78,43 @@ export function studiedLine(studied: number, total: number): string {
 }
 
 /**
+ * R-A (D133): where a count leaves set-aside cards out, it says so, and says nothing at zero:
+ * "30 of 33 studied, 2 set aside", "12 cards, 3 due, 2 set aside". "2 set aside" never splits across lines
+ * (UI-CRIT-19I 2).
+ */
+export function withAside(line: string, aside: number): string {
+  return aside > 0 ? `${line}, ${aside}${NBSP}set${NBSP}aside` : line;
+}
+
+/** R-A (D133): the fit check's note under its verdict, or null at zero. "Not counting 2 cards set aside." */
+export function asideNote(aside: number): string | null {
+  return aside > 0 ? `Not counting ${cards(aside)} set aside.` : null;
+}
+
+/**
  * The plan in one line (D44, fsrs-notes §10 rule 1): "5 not studied yet: 2 today, all by Thursday", or
  * "5 not studied yet, all due today" when today's share is everything left. Null when every card is
  * studied (the studied line says so). Today's share is what's left of it today, so after studying it
  * the line says "none left today" (builder's wording, reported as undecided).
+ * R-C1 (D141): "today" counts the new cards actually shown today (`shown`), not the share: a reverse card
+ * resting behind its forward card never takes a slot.
+ * D143(4): with one day left (the test is tomorrow or today) the share is every unseen card; a card not shown then
+ * comes "tomorrow" (the day before the test) or "after the test" (on test day). R-C3 (D153): siblings take the
+ * share's unused slots, so on those days every card is due and these lines can't be reached any more; and since no
+ * card rests past the share, "all by Thursday" is true again (D143 H1's day-less line is gone).
  */
-export function planLine(share: Pick<DeckShare, 'unseen' | 'share' | 'daysLeft'> | null, testDate: string, now: Date): string | null {
+export function planLine(share: Pick<DeckShare, 'unseen' | 'shown' | 'daysLeft'> | null, testDate: string, now: Date): string | null {
   if (!share || share.unseen === 0) return null;
-  const { unseen, share: today } = share;
+  const { unseen, shown: today } = share;
   if (today >= unseen) return `${unseen} not studied yet, all due today`;
+  if (share.daysLeft === 1) {
+    const when = daysUntil(testDate, now) <= 0 ? 'after the test' : 'tomorrow';
+    return today === 0 ? `${unseen} not studied yet, all ${when}` : `${unseen} not studied yet: ${today} today, ${unseen - today} ${when}`;
+  }
+  const todayPart = today === 0 ? 'none left today' : `${today} today`;
   const dayBefore = addDaysToKey(testDate, -1);
   const by = daysUntil(dayBefore, now) === 1 ? 'tomorrow' : dayName(dayBefore, now);
-  return `${unseen} not studied yet: ${today === 0 ? 'none left today' : `${today} today`}, all by ${by}`;
+  return `${unseen} not studied yet: ${todayPart}, all by ${by}`;
 }
 
 /**

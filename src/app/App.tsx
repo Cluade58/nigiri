@@ -1,15 +1,22 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { HashRouter, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router';
+import { NigiDefs } from '../components/Nigi';
+import { forcedByUrl, markOnboarded, markOnboardedIfDecks, readOnboarded, requestTodayHeadingFocus, shouldShowOnboarding } from '../lib/onboarding';
+import { Onboarding } from '../screens/onboarding/Onboarding';
 import { AddCard } from '../screens/AddCard';
 import { CrashScreen } from '../screens/CrashScreen';
 import { DeckPage } from '../screens/DeckPage';
+import { EditDeck } from '../screens/EditDeck';
 import { Decks } from '../screens/Decks';
 import { HowItWorks } from '../screens/HowItWorks';
 import { NewDeck } from '../screens/NewDeck';
+import { PasteList } from '../screens/PasteList';
+import { pasteWaitsElsewhere } from '../lib/pasteDraft';
 import { Practice } from '../screens/Practice';
 import { Progress } from '../screens/Progress';
 import { Review } from '../screens/Review';
 import { Settings } from '../screens/Settings';
+import { ReloadScreen } from '../screens/ReloadScreen';
 import { StorageError } from '../screens/StorageError';
 import { TestScreen } from '../screens/TestScreen';
 import { Today } from '../screens/Today';
@@ -17,23 +24,51 @@ import { AppContext, type AppServices } from './context';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Shell } from './Nav';
 import { StartupError, startServices } from './startup';
+import { StatsLoading } from '../stats/StatsFrame';
+import { useUpdated } from './updated';
 
 /** Dev only (B5): #/dev/badges, every rank badge for screenshots. Dropped from the build with its module. */
 const BadgeGallery = import.meta.env.DEV ? lazy(() => import('../dev/BadgeGallery')) : null;
 
+/**
+ * R-D2 (§C1, D159(2)): a deck's Stats page and its card lists, one lazy chunk (recharts lives only there). While it
+ * loads, the fallback is the Stats cover (StatsFrame.tsx, in the main chunk).
+ */
+const StatsRoute = lazy(() => import('../stats/StatsRoute'));
+
 type Boot =
   | { status: 'opening' }
-  | { status: 'ready'; services: AppServices }
+  | { status: 'ready'; services: AppServices; onboarding: boolean }
   | { status: 'storage-failed' }
+  | { status: 'newer' }
   | { status: 'crashed' };
 
-/** D25's screen only for storage that won't open; anything else is the crash screen (D61(2)). */
-const failed = (e: unknown): Boot => (e instanceof StartupError && e.part === 'storage' ? { status: 'storage-failed' } : { status: 'crashed' });
+/**
+ * D25's screen only for storage that won't open; a database from a newer version gets the reload screen
+ * (R-C1); anything else is the crash screen (D61(2)).
+ */
+const failed = (e: unknown): Boot =>
+  e instanceof StartupError && e.part === 'storage'
+    ? { status: 'storage-failed' }
+    : e instanceof StartupError && e.part === 'newer'
+      ? { status: 'newer' }
+      : { status: 'crashed' };
 
 /** Each deck's Add card is its own form, so moving from one deck to another starts clean. */
 function AddCardRoute() {
   const { deckId } = useParams();
   return <AddCard key={deckId ?? 'today'} deckId={deckId} />;
+}
+
+/**
+ * R-B §5: Paste a list, its own form for each deck; /paste picks the deck with chips. D139(3): one paste
+ * draft at a time. A deck's paste route with a list waiting for another deck (or for none) opens /paste,
+ * where that list shows with its own deck picked and says so; `back=deck` keeps Close going to this deck.
+ */
+function PasteRoute() {
+  const { deckId } = useParams();
+  if (deckId !== undefined && pasteWaitsElsewhere(deckId)) return <Navigate to={`/paste?deck=${encodeURIComponent(deckId)}&back=deck`} replace />;
+  return <PasteList key={deckId ?? 'today'} deckId={deckId} />;
 }
 
 /** `#/deck/:id/review?early=1` is D63's study-ahead session, from that deck's page only. */
@@ -50,19 +85,79 @@ function PracticeRoute() {
   return <Practice key={deckId} deckId={deckId ?? ''} />;
 }
 
+/** v3 A1: Edit deck, its own form for each deck. */
+function EditDeckRoute() {
+  const { deckId } = useParams();
+  return <EditDeck key={deckId} />;
+}
+
 function TestRoute() {
   const { deckId } = useParams();
   return <TestScreen key={deckId} deckId={deckId ?? ''} />;
 }
 
+/** D112: decided once at launch, before anything draws, so Today never flashes first. */
+async function openApp(): Promise<{ services: AppServices; onboarding: boolean }> {
+  const services = await startServices();
+  let deckCount: number;
+  let counted = false;
+  try {
+    deckCount = await services.db.decks.count();
+    counted = true;
+  } catch {
+    deckCount = 1; // can't tell: show the app, never trap someone in onboarding
+  }
+  // v3 A5 (PLAN-17, LS-6): a device with decks is past onboarding, even if its decks predate it. The flag
+  // is set now, so deleting every deck later never brings onboarding back (its Yes would overwrite the goal).
+  if (counted) markOnboardedIfDecks(deckCount);
+  const onboarding = shouldShowOnboarding({ deckCount, onboarded: readOnboarded(), force: forcedByUrl(location.search) });
+  return { services, onboarding };
+}
+
+/** The 250 ms fade into Today after the finale (D109). */
+const LEAVE_MS = 250;
+
+/** Onboarding first (D112), then the app. Inside the router, so it can land on Today. */
+function Gate({ onboarding, children }: { onboarding: boolean; children: ReactNode }) {
+  const navigate = useNavigate();
+  const [gate, setGate] = useState<'onboarding' | 'leaving' | 'app'>(onboarding ? 'onboarding' : 'app');
+  useEffect(() => {
+    if (gate !== 'leaving') return;
+    const id = window.setTimeout(() => setGate('app'), LEAVE_MS);
+    return () => window.clearTimeout(id);
+  }, [gate]);
+  function toToday(leaving: boolean) {
+    requestTodayHeadingFocus();
+    navigate('/', { replace: true });
+    setGate(leaving ? 'leaving' : 'app');
+  }
+  return (
+    <>
+      {gate !== 'onboarding' && children}
+      {gate !== 'app' && (
+        <Onboarding
+          leaving={gate === 'leaving'}
+          onSkip={() => {
+            markOnboarded();
+            toToday(false);
+          }}
+          onSaved={() => toToday(true)}
+        />
+      )}
+    </>
+  );
+}
+
 export function App() {
   const [boot, setBoot] = useState<Boot>({ status: 'opening' });
+  // R-C1: a newer version took over the database in another window (versionchange): only the reload screen.
+  const updated = useUpdated();
 
   // Try again (D25): open storage again; if it opens, Today appears.
   const open = useCallback(async (): Promise<boolean> => {
     try {
-      const services = await startServices();
-      setBoot({ status: 'ready', services });
+      const { services, onboarding } = await openApp();
+      setBoot({ status: 'ready', services, onboarding });
       return true;
     } catch (e) {
       setBoot(failed(e));
@@ -72,9 +167,9 @@ export function App() {
 
   useEffect(() => {
     let alive = true;
-    startServices().then(
-      (services) => {
-        if (alive) setBoot({ status: 'ready', services });
+    openApp().then(
+      ({ services, onboarding }) => {
+        if (alive) setBoot({ status: 'ready', services, onboarding });
       },
       (e: unknown) => {
         if (alive) setBoot(failed(e));
@@ -85,6 +180,7 @@ export function App() {
     };
   }, []);
 
+  if (updated || boot.status === 'newer') return <ReloadScreen />;
   // D25: if storage can't open, one screen says so, never an empty app (cards made there wouldn't save).
   if (boot.status === 'storage-failed') return <StorageError onRetry={open} />;
   if (boot.status === 'crashed') return <CrashScreen />;
@@ -94,6 +190,8 @@ export function App() {
     <AppContext.Provider value={boot.services}>
       <ErrorBoundary>
         <HashRouter>
+          <NigiDefs />
+          <Gate onboarding={boot.onboarding}>
           <Routes>
             {BadgeGallery && (
               <Route
@@ -113,8 +211,19 @@ export function App() {
               <Route path="/add" element={<AddCardRoute />} />
               <Route path="/deck/:deckId" element={<DeckPage />} />
               <Route path="/deck/:deckId/add" element={<AddCardRoute />} />
+              <Route path="/paste" element={<PasteRoute />} />
+              <Route path="/deck/:deckId/paste" element={<PasteRoute />} />
+              <Route path="/deck/:deckId/edit" element={<EditDeckRoute />} />
               <Route path="/deck/:deckId/test" element={<TestRoute />} />
               <Route path="/deck/:deckId/practice" element={<PracticeRoute />} />
+              <Route
+                path="/deck/:deckId/stats/*"
+                element={
+                  <Suspense fallback={<StatsLoading />}>
+                    <StatsRoute />
+                  </Suspense>
+                }
+              />
               <Route path="/review" element={<ReviewRoute />} />
               <Route path="/deck/:deckId/review" element={<ReviewRoute />} />
               <Route path="/settings" element={<Settings />} />
@@ -122,6 +231,7 @@ export function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
+          </Gate>
         </HashRouter>
       </ErrorBoundary>
     </AppContext.Provider>

@@ -2,11 +2,11 @@
 // page and Today show D44's facts and the fit line, and never a percentage, "ready" or a grade.
 // D63: the share is a pace, not a limit, so the deck page offers "Study 8 cards early".
 import { expect, test, type Page } from '@playwright/test';
-import { MONDAY_10AM, addCards, createDeck, expectNoForecastWords, installClock, rate, readAllStores, showAnswer } from './helpers';
+import { addCards, cardsWithText, createDeck, expectNoForecastWords, installClock, MONDAY_10AM, rate, readAllStores, showAnswer } from './helpers';
 
 /** Each card's front and dueAt (ISO text), by id, from IndexedDB. */
 async function cardsById(page: Page) {
-  const { cards } = await readAllStores(page);
+  const cards = await cardsWithText(page);
   return new Map((cards as { id: string; front: string; dueAt: string }[]).map((c) => [c.id, c]));
 }
 

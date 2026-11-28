@@ -8,15 +8,19 @@
 // Done: "Practice done." and "12 cards. Nothing was rescheduled." with Back to deck (filled) and Practice
 // again (outlined, D78), which reshuffles the cards already read and starts over, still writing nothing.
 // No tab bar or sidebar.
+// R-C1 (D140, D141): every card, both directions of a Both directions card included (it ignores the
+// one-card-per-day rest); each shows faceOf(note, slot), and a reverse card says so in its band.
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useApp } from '../app/context';
 import { CloseIcon } from '../components/Icons';
 import { deckStyle } from '../components/deckStyle';
 import { NBSP, cards as cardsText } from '../lib/copy';
-import type { Card, Deck } from '../lib/db';
+import type { Card, Deck, Note } from '../lib/db';
 import { plainMarks } from '../lib/marks';
+import { faceOfCard } from '../lib/notes';
 import { shuffled } from '../lib/practice';
+import { activeCards } from '../lib/queue';
 import { CardPile } from './CardPile';
 import { StorageError } from './StorageError';
 import { useTitle } from './useTitle';
@@ -24,7 +28,12 @@ import { useTitle } from './useTitle';
 /** D16: for 400 ms after a card or its answer appears, a tap on that spot does nothing. */
 const GUARD_MS = 400;
 
-type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'gone' } | { kind: 'empty' } | { kind: 'ready'; deck: Deck; order: Card[] };
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'gone' }
+  | { kind: 'empty' }
+  | { kind: 'ready'; deck: Deck; order: Card[]; notes: ReadonlyMap<string, Note> };
 
 export function Practice({ deckId }: { deckId: string }) {
   const { db } = useApp();
@@ -40,13 +49,17 @@ export function Practice({ deckId }: { deckId: string }) {
   const done = load.kind === 'ready' && index >= load.order.length;
   useTitle(done ? 'Practice done' : 'Practice');
 
-  /** The one read: the deck and its cards. The order is shuffled here, once. */
+  /** The one read: the deck, its cards and their text (notes). The order is shuffled here, once. */
   const read = useCallback(async (): Promise<Load> => {
-    const [deck, list] = await Promise.all([db.decks.get(deckId), db.cards.where('deckId').equals(deckId).toArray()]);
+    const [deck, all, notes] = await db.transaction('r', [db.decks, db.cards, db.notes], () =>
+      Promise.all([db.decks.get(deckId), db.cards.where('deckId').equals(deckId).toArray(), db.notes.where('deckId').equals(deckId).toArray()]),
+    );
     if (!deck) return { kind: 'gone' };
+    // D133: a card set aside stays out of practice too.
+    const list = activeCards(all);
     if (list.length === 0) return { kind: 'empty' };
     shownAt.current = performance.now();
-    return { kind: 'ready', deck, order: shuffled(list) };
+    return { kind: 'ready', deck, order: shuffled(list), notes: new Map(notes.map((n) => [n.id, n])) };
   }, [db, deckId]);
 
   useEffect(() => {
@@ -88,14 +101,14 @@ export function Practice({ deckId }: { deckId: string }) {
   }
   if (load.kind === 'loading') return <div className="booting" aria-busy="true" />;
 
-  const { deck, order } = load;
+  const { deck, order, notes } = load;
   const total = order.length;
   if (done) {
     const again = () => {
       // Same deck, same cards (no second read, nothing written), a new order.
       restarted.current = true;
       shownAt.current = performance.now();
-      setLoad({ kind: 'ready', deck, order: shuffled(order) });
+      setLoad({ kind: 'ready', deck, order: shuffled(order), notes });
       setIndex(0);
       setRevealed(false);
       setLive('');
@@ -104,6 +117,7 @@ export function Practice({ deckId }: { deckId: string }) {
   }
 
   const card = order[index];
+  const face = faceOfCard(notes, card);
   const left = total - index;
   const layers = left >= 3 ? 2 : left === 2 ? 1 : 0;
 
@@ -112,7 +126,7 @@ export function Practice({ deckId }: { deckId: string }) {
     shownAt.current = performance.now();
     if (!revealed) {
       setRevealed(true);
-      setLive(`Answer: ${plainMarks(card.back).trim()}`);
+      setLive(`Answer: ${plainMarks(face.answer).trim()}`);
       return;
     }
     setRevealed(false);
@@ -146,7 +160,7 @@ export function Practice({ deckId }: { deckId: string }) {
           <span style={{ width: `${((index / total) * 100).toFixed(1)}%` }} />
         </div>
 
-        <CardPile card={card} deck={deck} revealed={revealed} layers={layers} cardKey={`${card.id}:${index}`} focusAnswer={false} />
+        <CardPile face={face} slot={card.slot} deck={deck} revealed={revealed} layers={layers} cardKey={`${card.id}:${index}`} focusAnswer={false} />
 
         <div className="action-zone">
           <div className="slot">

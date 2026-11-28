@@ -14,9 +14,10 @@ import type { Deck } from '../lib/db';
 import { isQuotaError } from '../lib/errors';
 import { MissingDeckError, removeTest, saveTestPlan } from '../lib/saves';
 import { isNewCard } from '../lib/scheduler';
-import type { Snapshot } from '../lib/snapshot';
-import { planLine, relativeDay, studiedLine, testScreenFit } from '../lib/testCopy';
-import { MAX_MINUTES_PER_DAY, MIN_MINUTES_PER_DAY, deckNewCardShare, fitCheck, testApplies } from '../lib/testMode';
+import { notesTodayOf, type Snapshot } from '../lib/snapshot';
+import { activeCards, computeDue } from '../lib/queue';
+import { asideNote, planLine, relativeDay, studiedLine, testScreenFit } from '../lib/testCopy';
+import { MAX_MINUTES_PER_DAY, MIN_MINUTES_PER_DAY, fitWithAside, tallyByDeck, testApplies } from '../lib/testMode';
 import { addDaysToKey, isDayKey, localDayKey } from '../lib/time';
 import { useArrivalFocus } from './useArrivalFocus';
 import { useTitle } from './useTitle';
@@ -67,24 +68,22 @@ function TestForm({ deck, snap, now }: { deck: Deck; snap: Snapshot; now: Date }
   const shownDateError = past ? 'Pick today or a later day.' : dateError;
 
   const view = useMemo(() => {
-    const deckCards = snap.cards.filter((c) => c.deckId === deck.id);
-    const countByDeck = new Map<string, number>();
-    for (const c of snap.cards) countByDeck.set(c.deckId, (countByDeck.get(c.deckId) ?? 0) + 1);
+    // D133: set-aside cards are left out of the share, the fit check and "studied of M"; the note says how
+    // many. The same count as Today's Tests tile (tallyByDeck, fitWithAside).
+    const deckCards = activeCards(snap.cards.filter((c) => c.deckId === deck.id));
     if (!validDate) return null;
     const test = { deckId: deck.id, date };
     // D33, D61(3): every deck with a test today or ahead, this one with the date as typed.
-    const fit = fitCheck(
-      snap.decks.map((d) => ({ deckId: d.id, cardCount: countByDeck.get(d.id) ?? 0, test: d.id === deck.id ? test : snap.tests.get(d.id) })),
-      minutes,
-      now,
-    );
+    const { fit, aside } = fitWithAside(snap.decks.map((d) => d.id), tallyByDeck(snap.cards), snap.tests, minutes, now, test);
     const name = (id: string) => snap.decks.find((d) => d.id === id)?.name ?? '';
     const screen = testScreenFit(fit, deck.id, deckCards.length, name);
-    const share = deckNewCardShare(deckCards, test, snap.firstReviewAt, now);
+    // D141: the share with the date as typed, through computeDue's claims, so a resting card never takes a slot.
+    const share = computeDue({ cards: deckCards, tests: new Map([[deck.id, test]]), firstReviewAt: snap.firstReviewAt, notesToday: notesTodayOf(snap, now), now }).shares.get(deck.id) ?? null;
     const plan = planLine(share, date, now);
     const studied = deckCards.filter((c) => !isNewCard(c)).length;
     const planText = plan ? `${plan}.` : deckCards.length > 0 ? `${studiedLine(studied, deckCards.length)}.` : null;
-    return { screen, planText };
+    // R-C3 (D153, §11.8): R-C2 §0.6's rest line is gone: on test day every unseen card is due.
+    return { screen, planText, note: asideNote(aside) };
   }, [snap, deck.id, date, minutes, now, validDate]);
 
   // One short announcement, 500 ms after the last change (the long text isn't a live region).
@@ -288,6 +287,7 @@ function TestForm({ deck, snap, now }: { deck: Deck; snap: Snapshot; now: Date }
               </span>
             </h2>
             <p className="lede">{fit.lede}</p>
+            {view?.note && <p className="t-secondary aside-note">{view.note}</p>}
             {view?.planText && <p className="t-secondary plan">{view.planText}</p>}
           </section>
         )}

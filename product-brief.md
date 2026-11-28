@@ -83,7 +83,9 @@ _Rewritten 2026-11-07 after the scope reset. The earlier research-heavy version 
   - Vite 8.3.6 with `@vitejs/plugin-react` 6.2.1, and `vite-plugin-pwa` 2.0.0 (home screen and offline)
   - Dexie 4.4.7 with `dexie-react-hooks` 4.4.0
   - `ts-fsrs` 6.0.0, React Router 8.5.1, date-fns 4.4.0
-  - plain CSS variables
+  - plain CSS variables; **Tailwind CSS 4.3.5** with `@tailwindcss/vite` 4.3.5 (build-time) for the Stats page's own layout only: classes prefixed `tw:`, no preflight reset, scans only `src/stats`, colours and fonts aliased to the theme tokens (D134, D157)
+  - **recharts 3.11.0** with its required peer **react-is 19.3.1**, loaded only in the Stats page's lazy chunk (D157)
+  - Icons: the app's own `src/components/Icons.tsx` (no icon package)
   - `@fontsource-variable/bricolage-grotesque` and `@fontsource-variable/atkinson-hyperlegible-next` 5.3.0
   - Vitest 5.1.0, Playwright 1.65.0 (the `@playwright/test` package)
   - Helpers for checking code, never shipped to phones (added 2026-11-08): `@types/react` 19.3.0 and `@types/react-dom` 19.3.0 (TypeScript needs them for React), `fake-indexeddb` 6.2.7 (tests saving without a browser)

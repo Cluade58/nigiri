@@ -2,7 +2,7 @@
 
 **Phone first, and it widens (D49, the user's decision, 2026-11-08: "Bento Today + desktop"):** a web app on the home screen, designed at 390px and checked at 360px and 320px. Today is a bento grid of tiles that becomes two rails from 48em and widens up to 1152px. Every other screen keeps its phone layout, in a centred column. Review stays focused on the question, the answer and the keys.
 
-**Today (D50, D51; plan UI-BENTO-1):**
+**Today (D50, D51; plan UI-BENTO-1). _Superseded 2026-11-28 by "T2: true bento" (D131, D162–D164; the user's "Chief's version" for laptops, D163; [r-e-plan.md](mockups/r-e-plan.md)):_** tiles in one order at every width: Study, Tests, Decks, then Getting started or Streak (streak line, Best, the 7-day strip), then Goal + rank (one link to Progress, the 40px daily-goal ring). From 48em Study, Tests and Decks form a wide left column (columns 1–2) and the You tiles a top-aligned stack in column 3. Last 7 days, the 4-week calendar, the XP meter and "N XP to <rank>" left Today (they stay on Progress). The list below is the earlier layout, kept for history.
 - **Tiles:** Study, then Tests, Last 7 days and Decks.
   - **Study** is the biggest, and comes first on phones. It holds the one filled button, the minutes line, and the next-due line when nothing is due.
   - **Tests** appears only when a test is today or ahead.
@@ -61,14 +61,14 @@ The user asked to apply three guides: Craig Kirkwood's *UX Design Principles* (N
 **3. Tappable things look tappable** (affordances and signifiers; tips 14, 15, 17).
 - Anything you can tap carries a sign that isn't colour alone: a filled or outlined button, an underline, or a chevron on its row.
 - Rows that open something look alike on every screen, chevron included.
-- Only universal symbols go without a word: the gear for Settings, ✕ to end a review, and − and + on the minutes stepper, each with a spoken name.
+- Only universal symbols go without a word: the gear for Settings, ✕ to end a review, ⋯ for the review menu (D135), and − and + on the minutes stepper, each with a spoken name.
 - Field labels sit above the field and stay while you type. A placeholder is only an example (tip 12).
 
 **4. Prevent mistakes, then make them cheap** (Nielsen: error prevention; IDF: error tolerance).
 - Offer only choices that work.
 - Anything that can't be undone sits apart from the main button and asks first, saying what goes ("Delete this card? This can't be undone.").
 - One stray tap costs at most one thing: the double-tap guard, and rating keys that turn off ([spec §3](product-spec.md)).
-- Undo stays on the 1.1 list ([spec §8](product-spec.md)). Until then, these rules are the safety net.
+- Undo last rating (D126, 2026-11-27) takes back the last rating of a review session, once. Everything else still relies on these rules.
 
 **5. Errors say what happened and what to tap** (Nielsen: recognise and recover from errors).
 - One line, plain words, no codes, no apology: what didn't happen, and the next tap. What you typed stays.
@@ -118,7 +118,7 @@ The user's direction: a student opens Nigiri and thinks "I know what to study ne
 |---|---|---|
 | **1. Nigiri picks, you start.** | One button reviews everything due, in spec §2's order. Decks with a test ahead are listed first. | Choosing a session size from home. Each deck page still has its own Review button. |
 | **2. Say the cost before the tap.** | Home says about how many minutes the due cards take, and that you can stop anytime. | Precision: 20 seconds a card is rough, so it says "about". |
-| **3. Stopping never loses anything.** | Every rating saves as it's tapped, so ✕ is the pause and home's button is the resume. | A "carry on where you left off" screen. The queue is just picked again. |
+| **3. Stopping never loses anything.** | Every rating saves as it's tapped, so ✕ is the pause and home's **Continue Biology** is the resume (D133, superseding D42). | Replaying an answer you already gave: Continue reopens the unfinished card at its question. |
 | **4. Explain when asked, not on the way.** | The review screen keeps its one hint line. The full explanation is one optional page in Settings. | A friend who never opens Settings learns Good from Easy by using them. |
 | **5. Facts before forecasts.** | Test mode shows studied, not studied yet, and today's share: counts, not predictions. The fit check is the only estimate, and it states its 20-second assumption. | A readiness number in version one (it's on the 1.1 list). |
 | **6. Count effort, never punish absence.** | One-line moments for a finished session, a return after days away, and a test deck fully studied. No lives, caps or blame. _Changed 2026-11-08 (D66, the user):_ a streak is in, from real reviews only, and it never warns or blames (D67). | Loss-aversion pressure: no warnings, no "don't break", no freezes to buy. |

@@ -30,8 +30,16 @@ export function byWritingOrder(a: Card, b: Card): number {
 }
 
 export interface DeckShare {
-  /** The new cards allowed today, in writing order. */
+  /**
+   * The new cards allowed today: the one-card-per-note pass's, then (D153) the resting siblings that took the slots
+   * it left unused.
+   */
   allowed: Set<string>;
+  /** D153: the siblings among `allowed` (queued after the deck's other new cards). */
+  filled: Set<string>;
+  /** How many new cards show today: allowed.size. What the plan line says ("2 today"), not `share`. */
+  shown: number;
+  /** Every new card, resting ones included. */
   unseen: number;
   firstSeenToday: number;
   share: number;
@@ -39,15 +47,45 @@ export interface DeckShare {
 }
 
 /**
+ * The claims for new cards, in writing order: a card whose note is already taken rests; otherwise it shows while
+ * slots last (and takes its note, so its sibling rests); after that it's held back. Then (D153: when a test applies,
+ * the share wins) the slots this pass left unused go to the resting siblings, in writing order (`filled`). Pure.
+ */
+export function claimNewCards<C extends Pick<Card, 'id' | 'noteId'>>(
+  newCards: readonly C[],
+  taken: ReadonlySet<string>,
+  slots: number,
+): { shown: C[]; filled: C[]; resting: C[]; held: C[] } {
+  const took = new Set(taken);
+  const shown: C[] = [];
+  const waiting: C[] = [];
+  const held: C[] = [];
+  for (const c of newCards) {
+    if (took.has(c.noteId)) waiting.push(c);
+    else if (shown.length < slots) {
+      shown.push(c);
+      took.add(c.noteId);
+    } else held.push(c);
+  }
+  const free = Math.max(0, slots - shown.length);
+  return { shown, filled: waiting.slice(0, free), resting: waiting.slice(free), held };
+}
+
+/**
  * Which of one deck's new cards are due today. Null when no test applies: then every new card is
  * due as soon as it's made. `firstReviewAt` holds the earliest review of each card reviewed today
  * ("first seen today" means that review falls on today's local calendar day).
+ * R-C1 (D141): `taken` (required) is the notes already claimed today (reviewed today, or by a due studied
+ * card); a new card of a taken note rests in the first pass, and still counts as unseen.
+ * R-C3 (D153): the share wins. Slots that pass leaves unused go to those resting siblings in writing order, so the
+ * day's new count is the share, and every card is in by the day before the test (D28).
  */
 export function deckNewCardShare(
   deckCards: readonly Card[],
   test: Test | undefined,
   firstReviewAt: ReadonlyMap<string, Date>,
   now: Date,
+  taken: ReadonlySet<string>,
 ): DeckShare | null {
   if (!testApplies(test, now)) return null;
   const today = localDayKey(now);
@@ -59,8 +97,11 @@ export function deckNewCardShare(
   }
   const days = daysLeft(test.date, now);
   const share = newCardShare(unseen.length, firstSeenToday, days);
+  const { shown, filled } = claimNewCards(unseen, taken, share);
   return {
-    allowed: new Set(unseen.slice(0, share).map((c) => c.id)),
+    allowed: new Set([...shown, ...filled].map((c) => c.id)),
+    filled: new Set(filled.map((c) => c.id)),
+    shown: shown.length + filled.length,
     unseen: unseen.length,
     firstSeenToday,
     share,
@@ -120,4 +161,51 @@ export function fitCheck(entries: readonly FitEntry[], minutesPerDay: number, no
     overMax: minutesNeeded > MAX_MINUTES_PER_DAY,
     allToday: decks.length > 0 && decks.every((d) => d.isToday),
   };
+}
+
+/** D133: one deck's cards as the screens count them. */
+export interface DeckTally {
+  /** Not set aside: what the fit check, the share and "studied of M" count. */
+  active: number;
+  /** Studied (not new), among the active ones. */
+  studied: number;
+  /** Set aside: left out of every count, and named in the note instead. */
+  aside: number;
+}
+
+/** Each deck's tally (D133). A card is set aside while `suspendedAt` is set (queue.ts's isSetAside). */
+export function tallyByDeck(cards: readonly Pick<Card, 'deckId' | 'suspendedAt' | 'state'>[]): Map<string, DeckTally> {
+  const out = new Map<string, DeckTally>();
+  for (const c of cards) {
+    let t = out.get(c.deckId);
+    if (!t) out.set(c.deckId, (t = { active: 0, studied: 0, aside: 0 }));
+    if (c.suspendedAt != null) t.aside += 1;
+    else {
+      t.active += 1;
+      if (!isNewCard(c)) t.studied += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * The fit check as Today's Tests tile and the test screen show it (D33, D61(3), D133): every deck with a
+ * test today or ahead, counting only the cards not set aside, and how many set-aside cards those same
+ * decks hold, for the note under the verdict ("Not counting 5 cards set aside."). `typed` is the test
+ * screen's date as typed, in place of its deck's saved test.
+ */
+export function fitWithAside(
+  deckIds: readonly string[],
+  tally: ReadonlyMap<string, DeckTally>,
+  tests: ReadonlyMap<string, Test>,
+  minutesPerDay: number,
+  now: Date,
+  typed?: Test,
+): { fit: FitResult; aside: number } {
+  const fit = fitCheck(
+    deckIds.map((id) => ({ deckId: id, cardCount: tally.get(id)?.active ?? 0, test: typed && typed.deckId === id ? typed : tests.get(id) })),
+    minutesPerDay,
+    now,
+  );
+  return { fit, aside: fit.decks.reduce((sum, d) => sum + (tally.get(d.deckId)?.aside ?? 0), 0) };
 }

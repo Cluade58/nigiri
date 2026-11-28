@@ -94,7 +94,7 @@ describe('"Next" line with Test mode holding new cards back (R5, CR-7 m1, D78)',
     return rate(await scheduler(), card, Rating.Good, at);
   }
   function line(cards: Card[], tests: Map<string, Test>, first: Map<string, Date>, now: Date) {
-    return nextDueLine(cards, now, heldBackDueTomorrow(cards, tests, first, now));
+    return nextDueLine(cards, now, heldBackDueTomorrow(cards, tests, first, new Set(), now));
   }
 
   it("a test deck with held-back new cards and nothing else due later: tomorrow's share, tomorrow", async () => {
@@ -111,7 +111,7 @@ describe('"Next" line with Test mode holding new cards back (R5, CR-7 m1, D78)',
     }
     const cards = [...done, ...fresh.slice(3)];
     const tests = new Map<string, Test>([['d', { deckId: 'd', date: '2026-11-13' }]]);
-    const held = heldBackDueTomorrow(cards, tests, first, now);
+    const held = heldBackDueTomorrow(cards, tests, first, new Set(), now);
     expect(held.size).toBe(3);
     expect(line(cards, tests, first, now)).toBe('Next: 3 cards tomorrow.');
   });
@@ -126,7 +126,7 @@ describe('"Next" line with Test mode holding new cards back (R5, CR-7 m1, D78)',
     const cards = [{ ...r, dueAt: dayAt(9) }, ...fresh.slice(1)];
     const tests = new Map<string, Test>([['d', { deckId: 'd', date: '2026-11-10' }]]);
     // Today: ceil(4/1) - 1 = 3 allowed, so nothing is held back and nothing extra counts.
-    expect(heldBackDueTomorrow(cards, tests, first, now).size).toBe(0);
+    expect(heldBackDueTomorrow(cards, tests, first, new Set(), now).size).toBe(0);
   });
 
   it('a deck without a test is unchanged', async () => {
@@ -134,7 +134,7 @@ describe('"Next" line with Test mode holding new cards back (R5, CR-7 m1, D78)',
     const fresh = await newCards('d', 3, dayAt(-1));
     const r = await studied(fresh[0], dayAt(0, 9));
     const cards = [{ ...r, dueAt: dayAt(2) }, ...fresh.slice(1)];
-    expect(heldBackDueTomorrow(cards, new Map(), new Map(), now).size).toBe(0);
+    expect(heldBackDueTomorrow(cards, new Map(), new Map(), new Set(), now).size).toBe(0);
     expect(line(cards, new Map(), new Map(), now)).toBe(nextDueLine(cards, now));
     expect(line(cards, new Map(), new Map(), now)).toBe('Next: 1 card on Wednesday.');
   });

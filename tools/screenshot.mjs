@@ -9,16 +9,28 @@
 //   npm run shot -- mockups/home.html --dark --name home-v2
 //
 // Options:
-//   --viewport mobile|small|narrow|tablet|laptop|desktop|all
+//   --viewport mobile|small|narrow|tablet|landscape|laptop|desktop|all
 //                                          (default: mobile; small = 360x640, narrow = 320x568,
-//                                          laptop = 1024x768; comma lists work)
+//                                          landscape = 844x390, laptop = 1024x768, kb = 390x470: a phone
+//                                          with its keyboard up; comma lists work)
 //   --full                                 capture the full scrollable page
 //   --dark                                 emulate prefers-color-scheme: dark
+//   --reduced                              emulate prefers-reduced-motion: reduce
 //   --name <name>                          output file prefix (default: from target)
 //   --out <dir>                            output folder (default: screenshots)
 //   --wait <ms>                            extra wait after load, for animations/fonts (default: 300)
 //   --click <text>                         click the button whose text is exactly <text> before the wait
-//                                          (for example "Show answer" for a revealed review card)
+//                                          (for example "Show answer" for a revealed review card);
+//                                          repeat it to click several in turn, 600 ms apart; it also
+//                                          matches a button's aria-label, then a button whose text
+//                                          starts with <text>
+//   --press <key>                          press a key (Playwright-style name: " " or Space, 3, Escape),
+//                                          in turn with the clicks, 600 ms apart
+//   --focus <selector>                     focus the element (a field: the caret goes to its end), in turn
+//                                          with the clicks; with the kb viewport (390x470) this stands in
+//                                          for "a field focused with the keyboard open"
+//   --eval <js>                            run a line of JavaScript in the page, in turn with the clicks
+//                                          (for a selection: --eval "document.querySelector('#back').setSelectionRange(5,9)")
 //   --keep                                 add a timestamp so earlier shots aren't overwritten
 
 import puppeteer from 'puppeteer';
@@ -31,6 +43,8 @@ const VIEWPORTS = {
   small: { width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   narrow: { width: 320, height: 568, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   tablet: { width: 820, height: 1180, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  landscape: { width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  kb: { width: 390, height: 470, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   laptop: { width: 1024, height: 768, deviceScaleFactor: 1 },
   desktop: { width: 1440, height: 900, deviceScaleFactor: 1 },
 };
@@ -43,7 +57,12 @@ function parseArgs(argv) {
     if (a === '--full') opts.full = true;
     else if (a === '--dark') opts.dark = true;
     else if (a === '--keep') opts.keep = true;
-    else if (['--viewport', '--name', '--out', '--wait', '--click'].includes(a)) opts[a.slice(2)] = argv[++i];
+    else if (a === '--reduced') opts.reduced = true;
+    else if (a === '--click') (opts.steps ??= []).push({ click: argv[++i] });
+    else if (a === '--press') (opts.steps ??= []).push({ press: argv[++i] });
+    else if (a === '--focus') (opts.steps ??= []).push({ focus: argv[++i] });
+    else if (a === '--eval') (opts.steps ??= []).push({ evaluate: argv[++i] });
+    else if (['--viewport', '--name', '--out', '--wait'].includes(a)) opts[a.slice(2)] = argv[++i];
     else rest.push(a);
   }
   opts.target = rest[0];
@@ -92,16 +111,49 @@ try {
     page.on('requestfailed', (r) => { problems++; console.log(`  [${vpName}] failed request: ${r.url()}`); });
 
     await page.setViewport(VIEWPORTS[vpName]);
-    if (opts.dark) await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+    const media = [];
+    if (opts.dark) media.push({ name: 'prefers-color-scheme', value: 'dark' });
+    if (opts.reduced) media.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+    if (media.length) await page.emulateMediaFeatures(media);
     await page.goto(url, { waitUntil: 'networkidle0', timeout: 30000 });
     await page.evaluate(() => document.fonts?.ready);
-    if (opts.click) {
-      const clicked = await page.evaluate((text) => {
-        const b = [...document.querySelectorAll('button')].find((el) => el.textContent.trim() === text);
+    for (const [i, step] of (opts.steps ?? []).entries()) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 600));
+      if (step.press !== undefined) {
+        await page.keyboard.press(step.press === ' ' ? 'Space' : step.press);
+        continue;
+      }
+      if (step.focus !== undefined) {
+        const found = await page.evaluate((sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return false;
+          el.focus();
+          if (typeof el.setSelectionRange === 'function' && typeof el.value === 'string') el.setSelectionRange(el.value.length, el.value.length);
+          return true;
+        }, step.focus);
+        if (!found) { problems++; console.log(`  [${vpName}] nothing matches ${step.focus}`); }
+        continue;
+      }
+      if (step.evaluate !== undefined) {
+        try {
+          await page.evaluate(step.evaluate);
+        } catch (e) {
+          problems++;
+          console.log(`  [${vpName}] --eval failed: ${e.message}`);
+        }
+        continue;
+      }
+      const text = step.click;
+      const clicked = await page.evaluate((t) => {
+        const all = [...document.querySelectorAll('button')];
+        const b =
+          all.find((el) => el.textContent.trim() === t) ??
+          all.find((el) => el.getAttribute('aria-label') === t) ??
+          all.find((el) => el.textContent.trim().startsWith(t));
         b?.click();
         return !!b;
-      }, opts.click);
-      if (!clicked) { problems++; console.log(`  [${vpName}] no button with the text "${opts.click}"`); }
+      }, text);
+      if (!clicked) { problems++; console.log(`  [${vpName}] no button with the text "${text}"`); }
     }
     await new Promise((r) => setTimeout(r, Number(opts.wait)));
 

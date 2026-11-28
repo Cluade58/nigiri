@@ -114,16 +114,38 @@
 .level-up { margin-top: 20px; display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; }
 .done-zero { margin-top: 32px; font-size: 15px; color: var(--ink-2); max-width: 34ch; }
 
-/* ---------- 5. The deck bar: Solid, Learning, New ---------- */
-.meter.is-stages > span { flex: 1 1 0; min-width: 0; }
+/* ---------- 5. The deck bar (R-D1, D150; replaces D74's Solid, Learning, New) ----------
+   Mature, Young, Learning, Relearning, New, left to right, each part flex-grow: its count, at least 4px on a row and
+   6px on the cover, with the 1.5px progress dividers; the capsule's ::after edge sits above them all. */
+.meter.is-stages { --g: var(--tile-bg); }
+.meter.is-stages > span { flex: 1 1 0; min-width: 4px; }
+.meter.is-cover.is-stages > span { min-width: 6px; }
 .meter.is-stages > span + span { border-left: 1.5px solid var(--progress); }
-.meter.is-stages .m-solid { background: var(--progress); }
-.meter.is-stages .m-learning { background: color-mix(in srgb, var(--progress) var(--heat-1-amt), var(--tile-bg)); }
-.meter.is-stages .m-new { background: transparent; }
 .meter.is-row { margin-top: 6px; height: 8px; border-radius: 4px; width: min(100%, 10rem); }
 .meter.is-cover { height: 12px; border-radius: 6px; width: 100%; }
 .cover-stages { margin-top: 12px; }
-.cover-stages .stage-line { margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+/* ---------- 5b. Stage fills (R-D1 §2, D150): progress steps plus patterns ----------
+   Every fill is a piece of the bar: the meter's parts and the 16×10 swatches by each stage's word. Without colour:
+   solid, mid, light, striped, empty, and the word is always shown. --g is what a part mixes toward: the tile on rows
+   and the cover, the card's or the sheet's surface in Review. Midnight's steps sit lower (its --g is dark). */
+:root, [data-theme="snow"], [data-theme="mist"], [data-theme="cream"] { --stage-y: 70%; --stage-l: 35%; }
+[data-theme="midnight"] { --stage-y: 60%; --stage-l: 30%; }
+.stage-sw {
+  --g: var(--tile-bg);
+  flex: none; display: inline-block; width: 16px; height: 10px; border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--progress);
+}
+.rcard .stage-sw, .sheet .stage-sw { --g: var(--surface); }
+:is(.stage-sw, .meter.is-stages > span).is-mature { background: var(--progress); }
+:is(.stage-sw, .meter.is-stages > span).is-young { background: color-mix(in srgb, var(--progress) var(--stage-y), var(--g)); }
+:is(.stage-sw, .meter.is-stages > span).is-learning { background: color-mix(in srgb, var(--progress) var(--stage-l), var(--g)); }
+:is(.stage-sw, .meter.is-stages > span).is-relearning { background: repeating-linear-gradient(135deg, var(--progress) 0 1.5px, var(--g) 1.5px 4.5px); }
+:is(.stage-sw, .meter.is-stages > span).is-new { background: var(--g); }
+
+/* The cover's key under the bar: "[▭] 3 mature" in the bar's order, wrapping, in the secondary ink. */
+.stage-key { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.stage-key-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 /* ---------- 6. Added this time ---------- */
 .added { margin-top: var(--s4); padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }

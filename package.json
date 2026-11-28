@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "clips": "node tools/clips.mjs",
+    "prebuild": "node tools/clips.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.0",
+    "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
@@ -25,6 +28,7 @@
     "fake-indexeddb": "6.2.7",
     "globals": "17.14.0",
     "puppeteer": "^25.16.0",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
     "vite": "8.3.6",
@@ -40,7 +44,9 @@
     "dexie-react-hooks": "4.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-is": "19.3.1",
     "react-router": "8.5.1",
+    "recharts": "3.11.0",
     "ts-fsrs": "6.0.0"
   }
 }

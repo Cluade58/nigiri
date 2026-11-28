@@ -19,6 +19,9 @@ export default defineConfig({
     locale: 'en-US',
     timezoneId: 'America/New_York',
     trace: 'retain-on-failure',
+    // Every journey starts past Nigi's onboarding (D112), as an existing friend would. The onboarding
+    // journey (j11) clears this to start as a brand-new device.
+    storageState: 'e2e/onboarded.state.json',
   },
   projects: [
     {
@@ -26,9 +29,9 @@ export default defineConfig({
       use: { ...devices['Pixel 7'], channel: 'chrome', viewport: { width: 390, height: 844 } },
     },
     {
-      // The desktop layout for the core journey and the themes (J1, J5).
+      // The desktop layout for the core journey, the themes and the Stats page's bento (J1, J5, J20).
       name: 'desktop',
-      testMatch: /j(1|5)-.*\.spec\.ts$/,
+      testMatch: /j(1|5|20)-.*\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1440, height: 900 } },
     },
   ],

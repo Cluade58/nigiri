@@ -8,7 +8,7 @@ import { reviewCard } from '../src/lib/scheduler';
 import { loadSnapshot, withSavedRating, type Snapshot } from '../src/lib/snapshot';
 import { daysLeft, deckNewCardShare, fitCheck, newCardShare, testApplies } from '../src/lib/testMode';
 import { localDayKey } from '../src/lib/time';
-import { DAY, SEC, T0, freshDb, makeCard, putDeck, rate, scheduler } from './helpers';
+import { DAY, freshDb, frontOf, makeCard, NO_NOTES, promptsIn, putDeck, rate, scheduler, SEC, T0 } from './helpers';
 
 // T0 is Monday 9 November, 10:00 in New York (tests/setup.ts).
 const TODAY = '2026-11-09';
@@ -26,18 +26,18 @@ describe('the new-card share', () => {
     for (let day = 0; day <= 5; day++) {
       const now = localAt(day);
       firstReviewAt.clear(); // only today's first reviews matter for "first seen today"
-      const before = computeDue({ cards, tests: tests('D', testDay), firstReviewAt, now });
+      const before = computeDue({ cards, tests: tests('D', testDay), firstReviewAt, notesToday: NO_NOTES, now });
       const newDue = before.due.filter((c) => c.state === 0);
       perDay.push(newDue.length);
       // Study today's share, in writing order.
-      expect(newDue.map((c) => c.front)).toEqual([...newDue].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((c) => c.front));
+      expect(newDue.map(frontOf)).toEqual([...newDue].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map(frontOf));
       for (const c of newDue) {
         const next = rate(s, c, Rating.Good, now);
         cards = cards.map((x) => (x.id === c.id ? next : x));
         firstReviewAt.set(c.id, now);
       }
       // After today's share, no more new cards are due today.
-      const after = computeDue({ cards, tests: tests('D', testDay), firstReviewAt, now });
+      const after = computeDue({ cards, tests: tests('D', testDay), firstReviewAt, notesToday: NO_NOTES, now });
       expect(after.due.filter((c) => c.state === 0)).toHaveLength(0);
     }
     expect(perDay).toEqual([2, 2, 2, 2, 2, 0]);
@@ -54,7 +54,7 @@ describe('the new-card share', () => {
     const s = await scheduler();
     const cards = Array.from({ length: 7 }, (_, i) => makeCard(s, 'D', new Date(T0.getTime() - DAY + i)));
     for (const date of ['2026-11-10', TODAY]) {
-      const r = computeDue({ cards, tests: tests('D', date), firstReviewAt: new Map(), now: T0 });
+      const r = computeDue({ cards, tests: tests('D', date), firstReviewAt: new Map(), notesToday: NO_NOTES, now: T0 });
       expect(r.due).toHaveLength(7);
       expect(r.heldBack.size).toBe(0);
     }
@@ -67,7 +67,7 @@ describe('the new-card share', () => {
     const cards = Array.from({ length: 10 }, (_, i) => makeCard(s, 'D', new Date(T0.getTime() - DAY + i)));
     const yesterday = '2026-11-08';
     expect(testApplies({ deckId: 'D', date: yesterday }, T0)).toBe(false);
-    const r = computeDue({ cards, tests: tests('D', yesterday), firstReviewAt: new Map(), now: T0 });
+    const r = computeDue({ cards, tests: tests('D', yesterday), firstReviewAt: new Map(), notesToday: NO_NOTES, now: T0 });
     expect(r.due).toHaveLength(10);
     // On the test day itself it still applies, until local midnight.
     const lateOnTestDay = new Date('2026-11-09T23:59:00-05:00');
@@ -182,7 +182,7 @@ describe('LS-1 scenarios', () => {
     const snap = await loadSnapshot(db, T0);
     expect(localDayKey(snap.firstReviewAt.get(old.id)!)).toBe('2026-11-08');
     expect(localDayKey(snap.firstReviewAt.get(fresh.id)!)).toBe(TODAY);
-    const share = deckNewCardShare(snap.cards, snap.tests.get(deck.id), snap.firstReviewAt, T0)!;
+    const share = deckNewCardShare(snap.cards, snap.tests.get(deck.id), snap.firstReviewAt, T0, new Set())!;
     expect(share.firstSeenToday).toBe(1);
     // 8 not studied + 1 first seen today, over 5 days: ⌈9 ÷ 5⌉ − 1 = 1 more today.
     expect(share.unseen).toBe(8);
@@ -197,23 +197,23 @@ describe('LS-1 scenarios', () => {
     const sunday = new Date('2026-11-08T12:00:00-05:00');
     for (let i = 0; i < 10; i++) await addCard(db, s, { deckId: deck.id, front: `c${i}`, back: 'b' }, new Date(sunday.getTime() + i * SEC));
     await saveTest(db, deck.id, '2026-11-14'); // 5 days from Monday
-    const front = (cards: readonly Card[]) => cards.filter((c) => c.state === 0).map((c) => c.front);
+    const front = (cards: readonly Card[]) => cards.filter((c) => c.state === 0).map(promptsIn(snap.notes));
 
     // Monday 23:50: 5 days left, a share of 2 (c0, c1). Rate both.
     const lateMonday = new Date('2026-11-09T23:50:00-05:00');
     let snap = await loadSnapshot(db, lateMonday);
-    let due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, now: lateMonday });
+    let due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, notesToday: NO_NOTES, now: lateMonday });
     expect(front(due.due)).toEqual(['c0', 'c1']);
     for (const c of due.due) await saveRating(db, s, snapshotOf(c), Rating.Good, lateMonday);
     snap = await loadSnapshot(db, new Date(lateMonday.getTime() + 5 * 60_000));
-    due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, now: new Date(lateMonday.getTime() + 5 * 60_000) });
+    due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, notesToday: NO_NOTES, now: new Date(lateMonday.getTime() + 5 * 60_000) });
     expect(front(due.due)).toEqual([]);
 
     // Tuesday 00:01: a new day. Nothing was first seen today, 4 days left, 8 not studied: c2 and c3.
     const earlyTuesday = new Date('2026-11-10T00:01:00-05:00');
     snap = await loadSnapshot(db, earlyTuesday);
     expect(snap.firstReviewAt.size).toBe(0);
-    due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, now: earlyTuesday });
+    due = computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, notesToday: NO_NOTES, now: earlyTuesday });
     expect(due.shares.get(deck.id)!.daysLeft).toBe(4);
     expect(front(due.due)).toEqual(['c2', 'c3']);
     db.close();
@@ -224,6 +224,8 @@ describe('LS-1 scenarios', () => {
     const cards = Array.from({ length: 10 }, (_, i) => makeCard(s, 'D', new Date(T0.getTime() - DAY + i * SEC), `c${i}`));
     const old: Snapshot = {
       decks: [{ id: 'D', name: 'Biology', colour: 'green', createdAt: new Date(T0.getTime() - 2 * DAY) }],
+      notes: [],
+      notesById: new Map(),
       cards,
       tests: tests('D', '2026-11-14'),
       settings: { ...DEFAULT_SETTINGS },
@@ -232,8 +234,8 @@ describe('LS-1 scenarios', () => {
       lastReviewAt: null,
     };
     const allowed = (snap: Snapshot) =>
-      [...computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, now: T0 }).shares.get('D')!.allowed].map(
-        (id) => snap.cards.find((c) => c.id === id)!.front,
+      [...computeDue({ cards: snap.cards, tests: snap.tests, firstReviewAt: snap.firstReviewAt, notesToday: NO_NOTES, now: T0 }).shares.get('D')!.allowed].map(
+        (id) => frontOf(snap.cards.find((c) => c.id === id)!),
       );
     expect(allowed(old)).toEqual(['c0', 'c1']);
 

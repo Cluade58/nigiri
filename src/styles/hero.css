@@ -25,10 +25,14 @@
    D72-1: the card is sized to its content, at least 17.5rem (280px) and at most the space there is,
    top-aligned. The pile is the card's own box, so the two layers hang 7px and 14px below the card's
    bottom edge, whatever its height. Nothing animates height on reveal: the card just grows. */
-.session.is-review { height: 100vh; height: 100dvh; min-height: 0; }
+.session.is-review { height: 100vh; height: 100dvh; height: calc(100dvh - var(--kb-offset, 0px)); min-height: 0; }
+/* R-C2 (D145): while a typed card is at its question, Review reads --kb-offset (the phone keyboard over the
+   page, src/lib/keyboardOffset.ts): the session ends at the keyboard's top and the card's top space shrinks by
+   as much (never under 12px), so the field and Check answer sit above the keyboard. Without it, 0px. */
 .card-stack {
   flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start;
   padding: clamp(16px, 6dvh, 56px) 0 calc(14px + var(--s2));
+  padding-top: max(12px, calc(clamp(16px, 6dvh, 56px) - var(--kb-offset, 0px)));
 }
 .pile {
   position: relative; flex: 0 1 auto; min-height: min(100%, 17.5rem); max-height: 100%;
@@ -52,22 +56,60 @@
 /* The band's own top corners follow the border's inner curve (16px - 1.5px), so its colour never shows
    outside the border at the corners. */
 .rcard-band {
-  flex: none; min-height: 40px; padding: 8px 20px; display: flex; align-items: center;
+  flex: none; min-height: 40px; padding: 8px 20px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px;
   border-radius: 14.5px 14.5px 0 0;
   background: color-mix(in srgb, var(--hl) calc(var(--hl-alpha) * 100%), var(--surface));
   color: var(--mark-ink); font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere;
 }
+/* R-C1 (D142): "Reverse card" after the deck name, at the band's end; it wraps under a long name. */
+.rcard-cue { margin-left: auto; font-weight: 400; color: var(--mark-ink); }
 .rcard-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s3); }
+/* R-C2 pass 2 (D146(1)): the body is its content's offsetParent, so CardPile measures a checked typed card's
+   Expected answer and status in the body's own scroll coordinates. No z-index: no new stacking context. */
+.rcard-body { position: relative; }
 .rcard-body:focus-visible { outline-offset: -4px; }
 .rcard .t-card { margin-top: 0; }
 .rcard .ink-rule { margin: var(--s3) 0; transform-origin: left center; animation: draw 240ms var(--ease) both; }
 @keyframes draw { from { transform: scaleX(0); } }
-.rcard .answer { animation: answer-in 200ms 60ms var(--ease) both; }
+.rcard .answer, .rcard .typed-result { animation: answer-in 200ms 60ms var(--ease) both; }
 @keyframes answer-in { from { opacity: 0; transform: translateY(6px); } }
 @media (min-width: 48em) {
-  .session.is-review { height: min(100dvh, 48rem); }
+  .session.is-review { height: min(100dvh, 48rem); height: min(calc(100dvh - var(--kb-offset, 0px)), 48rem); }
   .rcard-body { padding: var(--s4); }
 }
+
+/* ---------- 1b. The label row (R-D1 §3, UI-19E, D150) ----------
+   First in the card's body, above the question, the same before and after Show answer; it scrolls with the body
+   and keeps its height while the typed field is up. [▭ Relearning] [! Missed last time] (i), left-aligned; Missed
+   and (i) wrap together (320px: stage on line 1, Missed and (i) on line 2). No text ever sits on a fill. */
+.stage-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; min-height: 28px; margin-bottom: 12px; }
+.stage-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px;
+  border: 1px solid var(--ink-2); border-radius: 14px;
+  font-size: 15px; font-weight: 600; line-height: 1; color: var(--ink); white-space: nowrap;
+}
+.stage-tail { display: inline-flex; align-items: center; gap: 8px; }
+/* Missed: a 16px error disc with "!" in the surface colour, then the words in red (6.47:1 light, 5.38 Midnight). */
+.missed { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--error); white-space: nowrap; }
+.missed-disc {
+  flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--error); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 1;
+}
+/* (i): a 48×48 hit area (UI-DESIGN-BRIEF) taking 28×28 in the row; a 24px ring with a 1.5px ink edge. Pressed fills
+   Rules; keyboard focus puts the ring's outline on the circle, not a square around the hit area. */
+.stage-info {
+  flex: none; width: 48px; height: 48px; margin: -10px -12px -10px -8px; padding: 0;
+  display: grid; place-items: center; background: none; border: 0; color: var(--ink); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.info-ring { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--ink); transition: background-color 80ms ease-out; }
+.info-ring svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stage-info:active .info-ring { background: var(--rule); }
+@media (hover: hover) {
+  .stage-info:hover .info-ring { background: color-mix(in srgb, var(--rule) 60%, transparent); }
+}
+.stage-info:focus-visible { outline: none; }
+.stage-info:focus-visible .info-ring { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* ---------- 2. Return times on the keys ---------- */
 .key { gap: 2px; padding: 4px 2px; }
@@ -126,12 +168,16 @@
 }
 
 /* ---------- 4. Today ---------- */
-.due-focus { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; font-size: 17px; font-weight: 600; }
+.due-focus { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; font-size: 17px; font-weight: 600; }
 .due-focus .num {
   font-family: var(--font-head); font-weight: 700; font-size: 64px; line-height: .9; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.study .due-focus + .study-row { margin-top: var(--s3); }
+/* R-E §3: the count and its button share a band: 16px under the heading block, 20px between them (as before,
+   when the margins sat on the count and the row). With no count (Continue, nothing due yet), the row's 20px. */
+.study-band { margin-top: 16px; display: flex; flex-direction: column; row-gap: var(--s3); }
+.study-band:not(:has(> .due-focus)) { margin-top: var(--s3); }
+.study .study-band > .study-row { margin-top: 0; }
 .study .study-row.is-add-row { margin-top: var(--s3); }
 .study .study-row .btn { width: 100%; }
 
@@ -139,7 +185,6 @@
 .day.heat-1 .cell { background: color-mix(in srgb, var(--progress) var(--heat-1-amt), var(--tile-bg)); }
 .day.heat-2 .cell { background: color-mix(in srgb, var(--progress) var(--heat-2-amt), var(--tile-bg)); }
 .day.heat-3 .cell { background: var(--progress); }
-.row-link.see-progress { margin-top: var(--s3); min-height: 48px; border-bottom: 0; }
 
 .week .week-line { margin-top: 4px; font-size: 17px; font-variant-numeric: tabular-nums; }
 .bars { margin-top: var(--s2); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -162,6 +207,56 @@
 @media (min-width: 64em) {
   .due-focus .num { font-size: 88px; }
   .bar-plot { height: 88px; }
+}
+
+/* R-E: the band from 48em. The count and the button sit side by side when both fit (the row at least 14rem, then
+   the rest of the line), else the button wraps under the count at the tile's full content width, as on phones
+   (D164). Under 64em (Study at most 444px wide) the button always wraps, whatever the count's digits. */
+@media (min-width: 48em) {
+  .study-band { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 32px; }
+  .study .study-band > .study-row { flex: 1 1 14rem; min-width: 0; max-width: none; }
+  .study .study-band > .study-row .btn { max-width: none; }
+}
+@media (min-width: 48em) and (max-width: 63.99em) {
+  .study .study-band > .study-row { flex-basis: 100%; }
+}
+
+/* R-E: Today's Streak tile. The streak line is the heading, Best under it, then the 7-day strip (Done's) at its own
+   16px margin. At every width the tile is its own height (D164). */
+.streak-tile .st-best { margin-top: 4px; }
+
+/* R-E: Today's Goal + rank tile. The rank row is one 56px link (a 32px badge in a 40px slot, the rank, its level,
+   a chevron) whose pressed fill bleeds 8px past the text, like the deck rows; then a 1px rule and the goal row, its
+   40px ring in the same slot as the badge. */
+.rank-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 16px; align-items: center; column-gap: 12px;
+  min-height: 56px; margin: -8px; padding: 8px; border-radius: 12px; color: inherit; text-decoration: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.rank-row:active { background: var(--rule); }
+@media (hover: hover) { .rank-row:hover { background: color-mix(in srgb, var(--rule) 60%, transparent); } }
+.rank-row:focus-visible { outline-offset: -2px; }
+.rr-badge { width: 40px; height: 40px; display: grid; place-items: center; }
+.rr-text { min-width: 0; }
+.rr-name { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.rr-level { display: block; margin-top: 2px; font-size: 15px; line-height: 1.35; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.today-goal { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); display: flex; align-items: center; gap: 12px; }
+.tg-ring { flex: none; width: 40px; height: 40px; }
+.tg-ring svg { display: block; width: 40px; height: 40px; transform: rotate(-90deg); }
+.tg-ring circle { fill: none; stroke-width: 3; }
+.tg-ring .t { stroke: var(--rule); }
+/* Midnight's Rules (1.36) can't be seen as an empty track, so it uses the strip's empty-cell outline (round1 O1). */
+[data-theme="midnight"] .tg-ring .t { stroke: color-mix(in srgb, var(--ink) 22%, var(--tile-bg)); }
+.tg-ring .f { stroke: var(--progress); stroke-linecap: round; }
+.tg-text { display: grid; min-width: 0; font-size: 15px; line-height: 1.35; }
+.tg-label { font-weight: 600; }
+.tg-num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tg-earn { margin-top: 16px; font-size: 15px; color: var(--ink-2); max-width: 34ch; text-wrap: pretty; }
+/* 200% text on a phone (about 195 CSS px wide; 16em matches that, never 320 at 100%): the badge's slot goes, so the
+   rank's name gets about 100px and no word splits (QA-22A D1). The name says the rank; the badge is decoration. */
+@media (max-width: 16em) {
+  .rank-row { grid-template-columns: minmax(0, 1fr) 16px; }
+  .rr-badge { display: none; }
 }
 
 /* ---------- 5. Navigation ---------- */
@@ -221,6 +316,12 @@ html:has(.tab-bar) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-i
 .side-deck[aria-current="page"] { font-weight: 600; }
 .side-square { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--pen); opacity: var(--hl-alpha); }
 .side-deck-name { min-width: 0; overflow-wrap: anywhere; }
+/* A deck name that wraps keeps its mark on the first line, as the review header does (UI-CRIT-12). The
+   row's one flex line is centred in the 48px row, so a one-line name sits as before; the name's zero
+   basis keeps it on that line. */
+.side-deck { flex-wrap: wrap; align-items: flex-start; align-content: center; }
+.side-deck .side-square { margin-top: 4px; margin-top: calc((1lh - 12px) / 2); }
+.side-deck .side-deck-name { flex: 1 1 0; }
 
 /* The Decks tab, and the frame for Progress. */
 .decks-screen .top { align-items: center; padding-bottom: var(--s1); }

@@ -6,13 +6,24 @@ import { cardsPerDay } from './progress';
 import { SECONDS_PER_CARD, testApplies } from './testMode';
 import { calendarDaysBetween, startOfLocalDay, startOfLocalDayOffset } from './time';
 
+/** "under a minute", "about 1 minute", "about 4 minutes": `count` cards × 20 s, inside a sentence. */
+function minutesPhrase(count: number): string {
+  const seconds = count * SECONDS_PER_CARD;
+  if (seconds < 60) return 'under a minute';
+  if (seconds === 60) return `about 1${NBSP}minute`;
+  return `about ${Math.ceil(seconds / 60)}${NBSP}minutes`;
+}
+
 /** The cost before the tap (D41, D60): due-now count × 20 s. */
 export function minutesLine(dueCount: number): string | null {
   if (dueCount <= 0) return null;
-  const seconds = dueCount * SECONDS_PER_CARD;
-  if (seconds < 60) return 'Under a minute.';
-  if (seconds === 60) return `About 1${NBSP}minute.`;
-  return `About ${Math.ceil(seconds / 60)}${NBSP}minutes.`;
+  const phrase = minutesPhrase(dueCount);
+  return `${phrase[0].toUpperCase()}${phrase.slice(1)}.`;
+}
+
+/** R-A (D133), Today's Continue: "8 reviewed so far. 12 left, about 4 minutes." */
+export function continueLine(reviewed: number, left: number): string {
+  return `${reviewed} reviewed so far. ${left}${NBSP}left, ${minutesPhrase(left)}.`;
 }
 
 export interface WelcomeInput {
@@ -57,14 +68,18 @@ export function lastSevenDays(cards: readonly Pick<Card, 'createdAt'>[], reviews
 /**
  * D50: when the next card comes due, for the nothing-due state. A studied card counts at its dueAt.
  * A new card Test mode holds back today can't come due before tomorrow's share, so it counts at the
- * start of tomorrow (its own dueAt is already past).
+ * start of tomorrow (its own dueAt is already past). R-C1 (D141): so does a resting card.
  */
-export function nextDueAt(cards: readonly Card[], dueIds: ReadonlySet<string>, heldBack: ReadonlySet<string>, now: Date): Date | null {
+export function nextDueAt(
+  cards: readonly Card[],
+  due: { dueIds: ReadonlySet<string>; heldBack: ReadonlySet<string>; resting: ReadonlySet<string> },
+  now: Date,
+): Date | null {
   let best: number | null = null;
   const tomorrow = startOfLocalDayOffset(now, 1).getTime();
   for (const c of cards) {
-    if (dueIds.has(c.id)) continue;
-    const t = heldBack.has(c.id) ? tomorrow : c.dueAt.getTime();
+    if (due.dueIds.has(c.id)) continue;
+    const t = due.heldBack.has(c.id) || due.resting.has(c.id) ? tomorrow : c.dueAt.getTime();
     if (best === null || t < best) best = t;
   }
   return best === null ? null : new Date(best);

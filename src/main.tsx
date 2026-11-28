@@ -4,6 +4,9 @@ import '@fontsource-variable/atkinson-hyperlegible-next';
 import './styles/app.css';
 import './styles/hero.css';
 import './styles/round1.css';
+import './styles/nigi.css';
+// R-D2 (D157): Tailwind's theme and utilities layers for the Stats page (no preflight, "tw" prefix), after the app's CSS.
+import './stats/tailwind.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';

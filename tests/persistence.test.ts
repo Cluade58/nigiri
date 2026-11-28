@@ -7,13 +7,12 @@ import {
   EmptySideError,
   addCard,
   createDeck,
-  deleteCard,
-  saveCardText,
+  deleteNote,
   saveRating,
   snapshotOf,
 } from '../src/lib/saves';
 import { SCHED_KEYS } from '../src/lib/scheduler';
-import { MIN, SEC, T0, at, freshDb, putDeck, scheduler } from './helpers';
+import { MIN, SEC, T0, at, freshDb, putDeck, saveText, scheduler, textOf } from './helpers';
 
 const open: NigiriDb[] = [];
 async function db(): Promise<NigiriDb> {
@@ -52,7 +51,7 @@ describe('a rating', () => {
     expect(reviews[0].lastReviewAt).toBeNull();
     expect(reviews[0].state).toBe(0);
     // Text and created date are untouched by a rating.
-    expect(stored!.front).toBe('Mitosis');
+    expect((await textOf(d, card.id))![0]).toBe('Mitosis');
     expect(stored!.createdAt.getTime()).toBe(T0.getTime());
   });
 
@@ -95,7 +94,7 @@ describe('a rating', () => {
     const d = await db();
     const deck = await putDeck(d);
     const { card } = await addCard(d, s, { deckId: deck.id, front: 'a', back: 'b' }, T0);
-    await deleteCard(d, card.id);
+    await deleteNote(d, card.id);
     expect((await saveRating(d, s, snapshotOf(card), Rating.Good, at(SEC))).status).toBe('stale');
     expect(await d.reviews.count()).toBe(0);
   });
@@ -130,8 +129,7 @@ describe('Add card', () => {
     expect(second.count).toBe(2);
     expect(second.deck.name).toBe('Biology');
     const stored = await d.cards.get(first.card.id);
-    expect(stored!.front).toBe('Osmosis');
-    expect(stored!.back).toBe('Water through a membrane');
+    expect(await textOf(d, first.card.id)).toEqual(['Osmosis', 'Water through a membrane']);
     expect(stored!.dueAt.getTime()).toBe(T0.getTime());
     expect(stored!.cardId).toBe(stored!.id);
   });
@@ -173,7 +171,7 @@ describe('Create deck, Save changes, Delete card', () => {
     await saveRating(d, s, snapshotOf(a2), Rating.Good, at(2 * MIN));
     await saveRating(d, s, snapshotOf(b), Rating.Good, at(SEC));
     expect(await d.reviews.count()).toBe(3);
-    await deleteCard(d, a.id);
+    await deleteNote(d, a.id);
     expect(await d.cards.get(a.id)).toBeUndefined();
     const left = await d.reviews.toArray();
     expect(left).toHaveLength(1);
@@ -188,15 +186,15 @@ describe('Create deck, Save changes, Delete card', () => {
     const { card } = await addCard(d, s, { deckId: deck.id, front: 'Mitosos', back: 'Cell divison' }, T0);
     await saveRating(d, s, snapshotOf(card), Rating.Good, at(SEC));
     const before = (await d.cards.get(card.id))!;
-    expect(await saveCardText(d, card.id, { front: 'Mitosis', back: 'Cell division' })).toBe('saved');
+    expect(await saveText(d, card.id, { front: 'Mitosis', back: 'Cell division' })).toBe('saved');
     const after = (await d.cards.get(card.id))!;
     for (const key of SCHED_KEYS) expect(after[key]).toEqual(before[key]);
     expect(after.createdAt).toEqual(before.createdAt);
     expect(after.deckId).toBe(before.deckId);
-    expect([after.front, after.back]).toEqual(['Mitosis', 'Cell division']);
+    expect(await textOf(d, card.id)).toEqual(['Mitosis', 'Cell division']);
     expect(await d.reviews.count()).toBe(1);
-    await expect(saveCardText(d, card.id, { front: 'x', back: '' })).rejects.toMatchObject({ side: 'back' });
-    expect(await saveCardText(d, 'gone', { front: 'x', back: 'y' })).toBe('missing');
+    await expect(saveText(d, card.id, { front: 'x', back: '' })).rejects.toMatchObject({ side: 'back' });
+    expect(await saveText(d, 'gone', { front: 'x', back: 'y' })).toBe('missing');
   });
 
   it('with storage failing, Create deck, Save changes and Delete card lose nothing', async () => {
@@ -214,10 +212,14 @@ describe('Create deck, Save changes, Delete card', () => {
     failOn(failing.decks, 'creating');
     failOn(failing.cards, 'updating');
     failOn(failing.cards, 'deleting');
+    failOn(failing.notes, 'updating');
+    failOn(failing.notes, 'deleting');
     failOn(failing.reviews, 'deleting');
+    const textBefore = await textOf(d, card.id);
     await expect(createDeck(failing, { name: 'History', colour: 'blue' }, T0)).rejects.toThrow();
-    await expect(saveCardText(failing, card.id, { front: 'changed', back: 'changed' })).rejects.toThrow();
-    await expect(deleteCard(failing, card.id)).rejects.toThrow();
+    await expect(saveText(failing, card.id, { front: 'changed', back: 'changed' })).rejects.toThrow();
+    await expect(deleteNote(failing, card.id)).rejects.toThrow();
+    expect(await textOf(d, card.id)).toEqual(textBefore);
 
     expect(await d.decks.count()).toBe(1);
     expect(await d.cards.get(card.id)).toEqual(before);

@@ -69,9 +69,16 @@ describe('next due (D50, D58)', () => {
   const card = (id: string, dueAt: Date) => ({ id, dueAt }) as Card;
   it('is the earliest dueAt of a card that is not due; a held-back new card counts from tomorrow', () => {
     const cards = [card('a', at(-1 * MIN)), card('b', at(3 * DAY)), card('c', at(2 * 60 * MIN))];
-    expect(nextDueAt(cards, new Set(['a']), new Set(), T0)).toEqual(at(2 * 60 * MIN));
-    expect(nextDueAt([card('n', at(-DAY)), card('b', at(3 * DAY))], new Set(), new Set(['n']), T0)).toEqual(new Date('2026-11-10T00:00:00-05:00'));
-    expect(nextDueAt([], new Set(), new Set(), T0)).toBeNull();
+    const none = new Set<string>();
+    expect(nextDueAt(cards, { dueIds: new Set(['a']), heldBack: none, resting: none }, T0)).toEqual(at(2 * 60 * MIN));
+    expect(nextDueAt([card('n', at(-DAY)), card('b', at(3 * DAY))], { dueIds: none, heldBack: new Set(['n']), resting: none }, T0)).toEqual(
+      new Date('2026-11-10T00:00:00-05:00'),
+    );
+    // D141: a resting card (its sibling came up today) counts from the start of tomorrow too.
+    expect(nextDueAt([card('r', at(-DAY)), card('b', at(3 * DAY))], { dueIds: none, heldBack: none, resting: new Set(['r']) }, T0)).toEqual(
+      new Date('2026-11-10T00:00:00-05:00'),
+    );
+    expect(nextDueAt([], { dueIds: none, heldBack: none, resting: none }, T0)).toBeNull();
   });
   it('says later today, tomorrow, a weekday, or a date', () => {
     expect(nextDueLine(new Date('2026-11-09T21:30:00Z'), T0, 'en-US')).toMatch(/^The next card is due at 4:30\sPM\.$/);

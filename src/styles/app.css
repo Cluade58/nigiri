@@ -242,7 +242,7 @@ textarea.input { resize: none; display: block; }
 .input[aria-invalid="true"] { border-color: var(--error); }
 /* Focused and invalid: the ring moves 2px out, so it never merges with the red border (Mist, Cream). */
 .input[aria-invalid="true"]:focus-visible { border-color: var(--error); box-shadow: none; outline: 2px solid var(--ring); outline-offset: 2px; }
-.helper { font-size: 15px; color: var(--ink-2); }  /* 15px: you need it to act (rule 9) */
+.helper { font-size: 15px; color: var(--ink-2); text-wrap: pretty; }  /* 15px: you need it to act (rule 9); R-D1 §0.2: no lone last word */
 .field-error { font-size: 15px; font-weight: 600; color: var(--error); }
 
 .stepper { display: flex; align-items: center; gap: var(--s2); }
@@ -256,6 +256,9 @@ textarea.input { resize: none; display: block; }
 .compose { display: grid; align-content: start; gap: var(--s3); padding-top: var(--s1); padding-bottom: var(--s4); }
 .compose .front { font-family: var(--font-head); font-size: 20px; font-weight: 600; }
 .compose textarea.front { min-height: 84px; }
+/* D156(2): Add card's Front grows with its text from 84px (two lines) to six lines (6 x 28px + padding and border),
+   then scrolls inside. AddCard.tsx sizes it by hand where field-sizing isn't offered. */
+.compose textarea.front.fits-text { field-sizing: content; max-height: calc(8.4em + 29px); overflow-y: auto; }
 .compose .front::placeholder { font-family: var(--font-body); font-size: 17px; font-weight: 400; }
 .compose textarea.back { min-height: 112px; }
 
@@ -509,10 +512,10 @@ a.test-line { min-height: 48px; color: inherit; text-decoration: none; }
 
 /* Add card from Today: the select's text lines up with the other fields until a deck is picked (TH-UI-2 backlog). */
 
-/* ---------- Today: the bento (UI-BENTO-1, D49–D51) ----------
-   Index cards on a desk: Surface, a 1px rule border, a 16px radius, no shadow. Three blocks (D72-2):
-   Now (Study, Tests), Yours (Streak, Last 7 days), then Decks. DOM order is reading order at every
-   width; from 48em a grid places them (Now top left, Decks under it, Yours down the right). */
+/* ---------- Today: the bento (UI-BENTO-1, D49–D51; R-E "T2: true bento", D131, D162, D163) ----------
+   Index cards on a desk: Surface, a 1px rule border, a 16px radius, no shadow. The tiles are the grid's
+   own children, in DOM = reading = Tab order at every width: Study, Tests, Decks, then Getting started or
+   Streak, then Goal + rank. One column on phones; from 48em three columns (below). */
 .today { max-width: 560px; margin: 0 auto; padding: 0 12px var(--s4); }
 .app-head {
   min-height: 56px; padding-top: env(safe-area-inset-top);
@@ -522,7 +525,8 @@ a.test-line { min-height: 48px; color: inherit; text-decoration: none; }
 .app-head .btn-icon { margin-right: -8px; }
 
 .rails { display: grid; gap: 12px; align-items: start; }
-.rail { display: grid; gap: 12px; align-content: start; min-width: 0; }
+/* The You stack (D164): Getting started or Streak, then Goal + rank, each its own height, 12px apart as on the rails. */
+.today-you { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 20px; min-width: 0; }
 /* Midnight's tiles use the page fill, so their row dividers stay visible (D51, chief's settlement 3). */
 [data-theme="midnight"] .tile { background: var(--page); }
@@ -570,18 +574,22 @@ a.test-line { min-height: 48px; color: inherit; text-decoration: none; }
 
 @media (min-width: 48em) {
   .today { max-width: 1152px; padding: 0 32px var(--s5); }
-  .rails { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 20px; align-items: start; }
-  .rail { gap: 20px; }
-  .rails > .rail-now { grid-area: 1 / 1; }
-  .rails > .rail-yours { grid-area: 1 / 2 / 3 / 3; }
-  .rails > .decks-tile { grid-area: 2 / 1; }
+  /* R-E §3, D164: Study, Tests and Decks span columns 1–2 in DOM order, one row each (Decks in row 2 when there's no
+     test). The You stack sits in column 3 across all of those rows (1 / -1), top-aligned: it shares Study's top edge,
+     its tiles are their own height 20px apart, and it ends where its content ends. The last row is 1fr, so a You
+     stack longer than the study column lengthens only that row: the space lands under the last study tile, never
+     inside Study or between two tiles. Extra length is space at a column's end. */
+  .rails { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(15rem, 1fr); grid-template-rows: 1fr; gap: 20px; align-items: start; }
+  .rails:has(> .decks-tile) { grid-template-rows: auto 1fr; }
+  .rails:has(> .tests-tile) { grid-template-rows: auto auto 1fr; }
+  .rails > .study, .rails > .tests-tile, .rails > .decks-tile { grid-column: 1 / 3; }
+  .rails > .today-you { grid-column: 3; grid-row: 1 / -1; align-self: start; gap: 20px; }
   .study-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .study-row .btn-primary { width: auto; flex: 1 1 14rem; min-width: 14rem; max-width: 22rem; }
   .study-row .btn-secondary { height: auto; min-height: 50px; }
   .study-row .btn-primary.is-add { flex: 0 1 auto; min-width: 14rem; }
 }
 @media (min-width: 64em) {
-  .rails { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .tile { padding: 32px; }
   .app-head { min-height: 64px; }
   .study h1 { font-size: 34px; font-weight: 700; line-height: 1.08; }
@@ -694,7 +702,7 @@ dialog.sheet::backdrop { background: rgba(23, 36, 60, .5); background: var(--scr
   }
   .sheet .grip { display: none; }
   .confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
-  .confirm-actions .btn-primary { width: auto; min-width: 14rem; }
+  .confirm-actions .btn-primary, .confirm-actions .btn-secondary { width: auto; min-width: 14rem; }
 }
 @keyframes pop { from { opacity: 0; transform: scale(.98); } }
 /* A heading on the ink line with no control beside it (Tests) sits at the top like the other tiles'
@@ -718,8 +726,9 @@ a.test-line:active, .row-link:active, .theme:active { background: var(--rule); b
 @media (max-width: 47.99em) {
   html:has(.is-form .action-zone) { scroll-padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 }
-/* Headings that take focus on arrival (focus-on-route-change) don't draw a ring for a tap. */
-h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+/* Headings that take focus on arrival (focus-on-route-change) never draw a ring: they aren't controls,
+   and a moved focus after a keypress would otherwise ring them (QA D4). Controls keep their rings. */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 /* No lone word on a line (UI-BENTO-1 builder notes): "anytime." was left alone at 320px. */
 .study .lead-note, .study .first-lines, .study .welcome, .study .next-due, .study .empty-note { text-wrap: pretty; }
 /* The Restore confirm's question doesn't leave "phone?" alone at 360px. */
@@ -745,7 +754,6 @@ h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .status.is-note { font-size: 15px; font-weight: 600; color: var(--ink); }
 /* The storage screen while Try again waits: secondary text, not red, because nothing has failed yet. */
 .status.is-pending { font-size: 15px; color: var(--ink-2); }
-h2[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 @media (min-width: 48em) {
   /* Once a line shows, the centred dialog keeps its bottom edge, so it grows upward like the phone sheet. */
   .sheet.is-held { top: auto; bottom: var(--held-bottom); margin-block: 0; max-height: calc(100dvh - var(--held-bottom) - 32px); }
@@ -769,3 +777,540 @@ h2[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 
 /* Phones: the forms' sticky bar is 80px or less plus the safe area (UI-CRIT-1 required 2). */
 .is-form .action-zone { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+/* ======================================================================
+   v3 revision 1, Part A (D119-D124): Edit deck, the delete dialog, the backup status line, Edit in
+   review. Existing tokens only; no new colour, size or radius.
+   ====================================================================== */
+/* Deck page cover: Edit deck in the top bar's right slot, a text button underlined like Edit test, so it
+   reads as an action (brief rule 3; UI-CRIT-12). Back keeps its arrow and no underline. */
+.form-bar .edit-deck-link { justify-self: end; text-decoration: underline; }
+/* Delete deck: words in the error colour, never a filled block (D39e). In a dialog it's the outlined
+   pill, the border in the error colour too, so the one filled block is never the destructive action. */
+.btn-text.is-danger { color: var(--error); }
+.btn-secondary.is-danger { color: var(--error); border-color: var(--error); }
+
+/* The delete dialog: the facts as a short list, then Export backup with its line, then Delete deck
+   with its line, then Cancel. Phones stack them; from 48em Delete deck and Cancel share a row. */
+.delete-deck h2 { overflow-wrap: anywhere; }
+.del-body { display: grid; gap: var(--s1); }
+.del-list { padding-left: 1.25em; list-style: disc; display: grid; gap: 4px; max-width: 40ch; overflow-wrap: anywhere; }
+/* One measure for the dialog's words (UI-CRIT-12): 42ch lets "This can't be undone…" sit on one line on
+   the centred dialog, level with the paragraph above, instead of wrapping early under text-wrap: pretty.
+   Phones are narrower than this anyway. */
+.delete-deck .del-body > p, .delete-deck .del-list { max-width: 42ch; }
+.del-export, .del-go { display: grid; }
+.del-export .status:not(:empty), .del-go .status:not(:empty) { margin-top: var(--s1); }
+.del-actions { display: grid; gap: var(--s1); }
+.del-actions > .btn-text { justify-self: center; }
+@media (min-width: 48em) {
+  .del-export, .del-go { justify-items: start; }
+  .del-export .btn-secondary, .del-go .btn-secondary { width: auto; min-width: 14rem; }
+  .del-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3); }
+  .del-actions > .btn-text { min-height: 50px; }
+}
+
+/* Settings: when this browser last exported, under the tile's words, as its own line (UI-CRIT-12). */
+.settings .sec > .backup-when { margin-top: var(--s1); }
+/* Restore a backup reads with the line under it (UI-CRIT-12): its words sit at the foot of its 48px
+   target, so "Replaces every deck…" is close below and the gap above sets it apart from Export. */
+.settings .after-btn .btn-text { align-items: flex-end; padding-bottom: 4px; }
+/* Decks: "Deleted AP Bio unit 4." at the top after Delete deck. Ink, not red: nothing failed. */
+.status.deleted-line { margin-top: var(--s2); font-size: 15px; font-weight: 600; color: var(--ink); }
+.empty .status.deleted-line { margin: 0 0 var(--s2); }
+
+/* Review header: Edit, after Show answer only, in the right slot (kept empty otherwise, so nothing moves). */
+.session-bar .review-edit { justify-self: end; margin: 0; padding: 0 var(--s1); min-width: 48px; justify-content: center; }
+.review-notice { font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: var(--s1); }
+
+/* ======================================================================
+   R-A review controls (D126, D133, D135; mockups/r-a-plan.md §6). Existing tokens and classes only:
+   no new colour, size or radius beyond the plan's key cap and tag.
+   ====================================================================== */
+/* Header: ✕ · N left · Undo · ⋯. The two outer columns are equal, so the count stays centred; the right
+   cell holds Undo then ⋯, 8px apart. The old Edit button is gone (it's in the menu). */
+.session-bar { grid-template-columns: 1fr auto 1fr; }
+.session-bar > .btn-icon:first-child { justify-self: start; }
+.session-bar .bar-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.session-bar .review-undo { margin: 0; min-width: 48px; min-height: 48px; padding: 0 8px; justify-content: center; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.session-bar .more-slot { flex: none; width: 48px; height: 48px; }
+/* "Undo Good" from 390px, "Undo" below; the button's name says "Undo Good rating" at every width. */
+.undo-grade { display: none; }
+@media (min-width: 24.375em) { .undo-grade { display: inline; } }
+/* A failed undo is red; everything else in this line is ink (nothing failed). */
+.review-notice.is-error { color: var(--error); }
+
+/* Key caps: the digit in each key's corner, on laptops and desktops only. R9: and only from 32em wide;
+   in a narrower window the keys are under 112px and the cap ran into "Again" (400px: all four labels,
+   450px: "Again" by 1px). The Keyboard shortcuts sheet and aria-keyshortcuts still give the keys there. */
+.key .k-cap { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 32em) {
+  .key .k-cap {
+    display: block; position: absolute; top: 6px; left: 8px; box-sizing: border-box;
+    min-width: 18px; height: 18px; padding: 0 4px;
+    font: 600 13px/16px var(--font-body); color: var(--ink-2); text-align: center;
+    border: 1px solid var(--ink-2); border-radius: 2px;
+  }
+  .key.is-rated .k-cap { color: var(--primary-fg); border-color: var(--primary-fg); }
+}
+
+/* The ⋯ menu ("This card"): full-width rows at least 56px, 1px rules, the label in ink and the line under
+   it secondary. An action's label is underlined (rule 3); a row that opens something has a chevron. */
+.menu-rows li + li .menu-row { border-top: 1px solid var(--rule); }
+.menu-rows.is-extra { margin-top: var(--s2); border-top: 1px solid var(--rule); }
+.menu-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  width: 100%; min-height: 56px; padding: var(--s1) 0; margin: 0; text-align: left;
+  font: inherit; color: var(--ink); background: none; border: 0; border-radius: 0; cursor: pointer;
+}
+.menu-text { display: grid; gap: 2px; min-width: 0; }
+.menu-label { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.menu-row.is-action .menu-label { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.menu-sub { font-size: 15px; line-height: 1.35; color: var(--ink-2); }
+.menu-row .chev { flex: none; }
+/* Pressed: Rules fills the row, bleeding 8px sideways so its text doesn't move (D51(3)). */
+.menu-row:active:not([disabled]) { background: var(--rule); box-shadow: -8px 0 0 var(--rule), 8px 0 0 var(--rule); }
+@media (hover: hover) {
+  .menu-row:hover:not([disabled]) {
+    background: color-mix(in srgb, var(--rule) 60%, transparent);
+    box-shadow: -8px 0 0 color-mix(in srgb, var(--rule) 60%, transparent), 8px 0 0 color-mix(in srgb, var(--rule) 60%, transparent);
+  }
+}
+/* While a row has focus, the rules beside it hide, so the ring isn't doubled. */
+.menu-rows li:has(.menu-row:focus-visible) .menu-row,
+.menu-rows li:has(.menu-row:focus-visible) + li .menu-row { border-top-color: transparent; }
+/* UI-CRIT-19A O1: the ring sits just inside the row, 8px out to the sides like the pressed fill, with
+   rounded corners, instead of an outline 2px outside the row's edges. */
+.menu-row { position: relative; }
+.menu-row:focus-visible { outline: none; }
+.menu-row:focus-visible::after {
+  content: ""; position: absolute; inset: 2px -8px; pointer-events: none;
+  border: 2px solid var(--ring); border-radius: 8px;
+}
+/* O3: a short landscape window (844×390): less space above and under the menu's head, so Set card
+   aside's line still shows without scrolling. */
+@media (max-height: 30em) {
+  .sheet.review-menu { row-gap: 8px; }
+}
+@media (max-height: 30em) and (min-width: 48em) {
+  .sheet.review-menu { padding-top: 16px; }
+}
+
+/* R-D1 §4 (UI-19E, D150): the info sheet, ReviewMenu's 'info' view. Head: the stage's swatch and word, then Close.
+   The stage line in 17px ink, the Missed block in red then ink, the facts as 48px ruled rows like the shortcuts,
+   then "What the labels mean" (closed each time) with one row per stage in the bar's order. */
+.info-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.card-info { display: grid; gap: var(--s3); }
+.info-line { font-size: 17px; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.info-missed { display: grid; justify-items: start; gap: 6px; }
+.info-facts { margin: 0; }
+.info-facts div {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  min-height: 48px; padding: 6px 0; border-top: 1px solid var(--rule);
+}
+.info-facts div:first-child { border-top: 0; }
+.info-facts dt { font-size: 17px; color: var(--ink); }
+.info-facts dd { margin: 0; font-size: 17px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.legend-toggle { gap: 6px; text-align: left; }
+.legend-toggle .chev { flex: none; stroke: var(--ink); transition: transform 160ms var(--ease, ease-out); }
+.legend-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.legend-rows { margin-top: var(--s1); }
+.legend-rows li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.legend-rows li:first-child { border-top: 0; }
+.legend-rows .stage-sw { margin-top: 5px; }
+.legend-text { min-width: 0; font-size: 15px; line-height: 1.35; }
+.legend-word { font-weight: 600; color: var(--ink); }
+.legend-line { color: var(--ink-2); }
+.legend-this { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.legend-missed { margin-top: var(--s1); font-size: 15px; color: var(--ink-2); text-wrap: pretty; }
+
+/* Keyboard shortcuts: 48px rows, each key as a 15px cap. */
+.shortcut-list { margin: 0; }
+.shortcut-list div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: center; column-gap: var(--s2); min-height: 48px; border-top: 1px solid var(--rule); }
+.shortcut-list div:first-child { border-top: 0; }
+.shortcut-list dd { margin: 0; font-size: 17px; }
+.k-cap.is-inline {
+  display: inline-block; box-sizing: border-box; min-width: 18px; padding: 1px 6px;
+  font: 600 15px/1.3 var(--font-body); color: var(--ink); white-space: nowrap;
+  border: 1px solid var(--ink-2); border-radius: 2px;
+}
+.shortcut-note { margin-top: var(--s2); }
+
+/* Done: the buttons are a sticky zone at the bottom (page fill, 1px top rule, 12px above): Undo last
+   rating while it's on offer, then Back to home at the very bottom. The selector outweighs Done's
+   earlier .actions rules (rank-up, goal line). */
+main.done > .actions.done-zone {
+  position: sticky; bottom: 0; z-index: 5; margin-top: auto;
+  display: flex; flex-direction: column; gap: 0;
+  margin-inline: calc(-1 * var(--s3)); padding: 12px var(--s3) calc(16px + env(safe-area-inset-bottom));
+  background: var(--page); border-top: 1px solid var(--rule);
+}
+main.done > .actions.done-zone > .btn + .btn { margin-top: 12px; }
+main.done > .actions.done-zone > .status:not(:empty) { margin: 0 0 12px; max-width: none; }
+main.done:has(> .done-zone) { padding-bottom: 0; }
+/* focus-not-obscured: keyboard focus scrolls clear of the zone. */
+html:has(.done-zone) { scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+html:has(.done-zone.has-undo) { scroll-padding-bottom: calc(145px + env(safe-area-inset-bottom)); }
+/* UI-CRIT-19A (required): a rank-up on a short screen (up to 48em tall: 360×640, 375×647, 390×760;
+   UI-CRIT-19B raised it from 45em). A sticky zone would cover half the badge and its name, so there the
+   zone stays in the page under the content: the badge, the name and "Level N" show without scrolling, and
+   the buttons follow. Taller screens (390×844) keep the sticky zone (D114). These selectors outweigh the
+   zone's and the scroll padding's above. */
+@media (max-height: 48em) {
+  main.done:has(.rank-up) > .actions.done-zone { position: static; }
+  html:has(main.done .rank-up) { scroll-padding-bottom: 0; }
+}
+/* O4: from 48em the zone's rule is as wide as Done's 600px column, and keeps 24px clear of the content
+   above it ("Next: …") while still sitting at the bottom. */
+@media (min-width: 48em) {
+  main.done > .actions.done-zone { margin-inline: 0; padding-inline: 0; }
+  main.done > :has(+ .actions.done-zone) { margin-bottom: 24px; }
+}
+
+/* Today's Continue: "Continue" stays whole; only the deck name truncates, on one line (full name in the DOM).
+   O2: the two words sit a word space apart (.btn's 8px gap read as a gap, not a space). */
+.continue-btn { min-width: 0; gap: .28em; }
+.continue-btn > span { flex: none; white-space: nowrap; }
+.continue-btn > .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Set aside / Flagged tags: Rules behind ink, never the accent or a deck colour, no motion. */
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-list .tags { margin-top: 4px; }
+.tag { display: inline-block; padding: 2px 6px; border-radius: 2px; background: var(--rule); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.3; }
+.marked-sec { margin-top: var(--s4); }
+
+/* Edit sheet (deck page): the card's marks between the head and Front, then a rule. */
+.mark-block { padding-bottom: var(--s3); border-bottom: 1px solid var(--rule); }
+.mark-block > * + * { margin-top: 12px; }
+.mark-block > .status:empty { margin-top: 0; }
+.mark-block > .status:not(:empty) { margin-bottom: 0; }
+.mark-block .mark-line { max-width: 40ch; }
+.mark-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The fit check's note about set-aside cards, under its verdict. */
+.fit .aside-note { margin-top: var(--s1); }
+.tests-tile .aside-note { margin-top: 4px; }
+
+/* ======================================================================
+   R-B faster authoring (D137, D138; mockups/r-b-plan.md §3 to §5). Existing tokens and classes only:
+   the bar's keys reuse the chip's 12px radius and ink-2 border, the tags are R-A's, the row checkbox
+   borrows the picked chip's highlighter, the confirms are the sheet's dialog.
+   ====================================================================== */
+/* Add card's header: Paste a list in the right slot, underlined like Edit deck; it wraps right-aligned. */
+.form-bar .paste-link { justify-self: end; text-align: right; text-decoration: underline; line-height: 1.2; }
+
+/* The sticky zone on phones, top to bottom: the status line, the format bar, Save card. A status line grows
+   the zone upward, so the bar and the button never move. A 1px Rules line across its top, edge to edge.
+   --kb-offset (src/lib/keyboardOffset.ts) lifts it above an on-screen keyboard that doesn't resize the page. */
+.action-zone.add-zone, .action-zone.paste-zone {
+  bottom: var(--kb-offset, 0px);
+  border-top: 1px solid var(--rule);
+  margin-inline: calc(-1 * var(--s3));
+  padding: 12px var(--s3) calc(16px + env(safe-area-inset-bottom));
+}
+.add-zone .format-bar { margin-bottom: 12px; }
+.paste-zone .zone-hint { margin-bottom: 12px; }
+@media (max-width: 47.99em) {
+  /* focus-not-obscured: the zone is about 138px without a line, so focus scrolls clear of it, and of the
+     keyboard under it (--kb-offset is set on the root too). */
+  html:has(.is-form .action-zone.add-zone) { scroll-padding-bottom: calc(190px + var(--kb-offset, 0px)); }
+}
+html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(190px + var(--kb-offset, 0px)); }
+/* With the keyboard up, as much room under the screen as the keyboard covers, so the last field can still
+   scroll clear of the zone (a page shorter than the screen had none). None without a keyboard. */
+.is-form:has(> .action-zone.add-zone, > .action-zone.paste-zone) { padding-bottom: var(--kb-offset, 0px); }
+@media (min-width: 48em) {
+  /* Desktop Add card: not sticky; the bar at the column's width, 20px above Save card; the line under it. */
+  .action-zone.add-zone { border-top: 0; margin-inline: 0; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
+  .add-zone .format-bar { align-self: stretch; margin-bottom: 20px; }
+  /* Paste a list keeps its sticky zone at every width (the list can be 100 rows long); the button is auto width.
+     Its Rules line is as wide as the 35rem column, like Done's zone (O4). */
+  .is-form .action-zone.paste-zone { position: sticky; padding-top: 12px; margin-inline: 0; padding-inline: 0; }
+  .is-form .paste-zone .status { order: 0; }
+  .is-form .paste-zone .status:not(:empty) { margin: 0 0 12px; }
+}
+/* UI-CRIT-19C 1: a phone held sideways (844×390: 48em wide or more, under 30em tall). The desktop rules above
+   would stack Add card's zone under the form; here it's sticky again, above the keyboard (--kb-offset), and
+   one row of about 65px: Bold, List and Preview, then Save card, with the status line across the top when it
+   shows. Taller desktop windows keep the rules above. Paste a list's zone gets the same single row: the hint,
+   then Add N cards. An empty status line takes no row (no row gap; a line that shows brings its own 8px). */
+@media (min-width: 48em) and (max-height: 30em) {
+  .is-form .action-zone.add-zone, .is-form .action-zone.paste-zone {
+    position: sticky; flex-flow: row wrap; align-items: center; gap: 0 12px;
+    border-top: 1px solid var(--rule);
+    padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .is-form .action-zone.add-zone { margin-inline: calc(-1 * var(--s3)); padding-inline: var(--s3); }
+  .is-form .action-zone.add-zone .status, .is-form .action-zone.paste-zone .status { order: 0; flex: 1 0 100%; }
+  .is-form .action-zone.add-zone .status:not(:empty), .is-form .action-zone.paste-zone .status:not(:empty) { margin: 0 0 8px; }
+  .is-form .action-zone.add-zone .format-bar { flex: 1 1 auto; align-self: center; margin-bottom: 0; }
+  .is-form .action-zone.paste-zone .zone-hint { flex: 1 1 12rem; margin: 0; }
+  .is-form .action-zone.add-zone .btn-primary, .is-form .action-zone.paste-zone .btn-primary { min-width: 10rem; margin-left: auto; }
+  /* focus-not-obscured: the zone is about 67px, 100px with a status line; focus scrolls 12px clear of that. */
+  html:has(.is-form .action-zone.add-zone), html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom) + var(--kb-offset, 0px)); }
+}
+
+/* The format bar: Bold and List on the left, Preview pushed right; the row wraps. */
+.format-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.fmt-key {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 48px; padding: 0 12px; border-radius: 12px;
+  border: 1.5px solid var(--ink-2); background: transparent; color: var(--ink);
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform 80ms ease-out, background-color 80ms ease-out;
+}
+.fmt-key.is-preview { margin-left: auto; }
+.fmt-glyph { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fmt-glyph.is-bold { stroke-width: 2.2; }
+/* Pressed: Rules fill and a slight press. The press keeps the field's focus, so .is-down covers :active. */
+.fmt-key:active, .fmt-key.is-down { background: var(--rule); transform: scale(.98); }
+@media (hover: hover) { .fmt-key:hover { background: color-mix(in srgb, var(--rule) 60%, transparent); } }
+/* On (aria-pressed): Rules fill and a 3px ink bar, 24px wide, along the key's top inside edge. */
+.fmt-key.is-on, .fmt-key.is-on:hover { background: var(--rule); }
+.fmt-key.is-on::before {
+  content: ""; position: absolute; top: 0; left: 50%; width: 24px; height: 3px; margin-left: -12px;
+  background: var(--ink); border-radius: 0 0 2px 2px; pointer-events: none;
+}
+/* The edit sheet: Bold and List between its status line and Save changes, 12px above the button. */
+.sheet-save .format-bar { margin-bottom: 12px; }
+/* UI-CRIT-19G 2 (D146(2)): the footer sticks to the sheet's bottom at every width, on the surface with a 1px Rules
+   line across its top, edge to edge, like Add card's phone zone; a status line grows it upward. Delete card stays
+   in the scrolling content after it. A sticky box stops at its scroller's padding, so the sheet's bottom padding
+   moves into the footer (Save changes sits where it did) and under Delete card; nothing shows through below the
+   footer. Focus scrolls 12px clear of it (--save-h: its height, set by EditSheet). */
+.sheet:has(> .sheet-save) { padding-bottom: 0; scroll-padding-bottom: calc(var(--save-h, 0px) + 12px); }
+.sheet-save {
+  position: sticky; bottom: 0; z-index: 1; background: var(--surface);
+  border-top: 1px solid var(--rule);
+  margin-inline: calc(-1 * var(--s3)); padding: 12px var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
+}
+/* R-D1 §0.1 (UI-CRIT-19H): Midnight's Rules on its sheet is 1.17:1, so the footer's top line uses the sheet's edge
+   tone (#56647A on #1E2836, 2.48:1). */
+[data-theme="midnight"] .sheet-save { border-top-color: var(--sheet-edge); }
+/* Delete card: 4px under the footer (its own 48px box gives the space), the sheet's bottom padding under it. */
+.sheet-save + .btn-text { margin-top: calc(4px - var(--s3)); margin-bottom: calc(var(--s3) + env(safe-area-inset-bottom)); }
+@media (min-width: 48em) {
+  .sheet-save { margin-inline: calc(-1 * var(--s4)); padding: 12px var(--s4) var(--s4); }
+  .sheet-save + .btn-text { margin-bottom: var(--s4); }
+}
+
+/* The note under Front: one at a time, never red. An empty note takes no room (the field's gap is taken back). */
+.front-note:empty { margin-top: calc(-1 * var(--s1)); }
+/* One row: the text wraps inside it (a long deck name), so the swatch and Show it stay beside it. */
+.dup-line { display: flex; align-items: center; column-gap: 12px; min-height: 48px; font-size: 15px; font-weight: 400; color: var(--ink); }
+.dup-line .btn-text { flex: none; }
+.dup-line .swatch { flex: none; }
+.dup-text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.dup-line .btn-text, .tip-line .btn-text { font-size: 15px; font-weight: 600; margin: 0; padding: 0 4px; }
+/* UI-CRIT-19C 2: Hide tip stays beside the tip's text (the text wraps, the link never drops under it). */
+.tip-line { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 12px; font-size: 15px; color: var(--ink-2); }
+.tip-line > span { min-width: 0; max-width: 46ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.tip-line .btn-text { flex: none; }
+
+/* Preview: the review card with the answer out, no pile and no motion; a long card scrolls inside. */
+.preview-sheet { display: flex; flex-direction: column; gap: var(--s3); max-height: calc(100dvh - 24px); overflow: hidden; }
+.preview-sheet .sheet-head { flex: none; }
+.preview-sheet .grip { flex: none; align-self: center; }
+.preview-sheet .rcard { flex: 0 1 auto; min-height: 0; animation: none; }
+.preview-sheet .rcard .ink-rule, .preview-sheet .rcard .answer { animation: none; }
+.rcard-band.is-none { background: var(--rule); color: var(--ink); }
+.preview-empty { font-size: 17px; color: var(--ink-2); }
+@media (min-width: 48em) {
+  .preview-sheet { max-height: calc(100dvh - 64px); overflow: hidden; }
+}
+
+/* ---------- Paste a list ---------- */
+.paste-box { min-height: max(9rem, 40dvh); font-size: 17px; }
+.paste-box.is-more { min-height: 9rem; }
+.paste-field .helper { margin-top: -2px; }
+.paste-check { display: grid; align-content: start; }
+.paste-summary { font-family: var(--font-body); font-size: 17px; font-weight: 600; line-height: 1.35; scroll-margin-top: 16px; }
+.paste-rows { margin-top: var(--s1); }
+/* Rows: 1px Rules between them, no boxes. Off-screen rows skip their layout until they're near.
+   content-visibility clips paint to the row's padding box, so 6px each side (taken back by the margin) keeps
+   every focus ring whole (UI-CRIT-19D 2); the line is a background inset 6px, so it meets the fields' edges. */
+.paste-row { display: grid; gap: var(--s1); padding: 4px 6px var(--s2); margin-inline: -6px; content-visibility: auto; contain-intrinsic-size: auto 232px; }
+.paste-row + .paste-row { padding-top: 5px; background: linear-gradient(var(--rule), var(--rule)) 6px 0 / calc(100% - 12px) 1px no-repeat; }
+.row-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 48px; }
+/* The Add box: the whole label is the target (48px and up). Unticked, a 24px box with an ink-2 border;
+   ticked, the deck's highlighter, a 2px pen border and a mark-ink check (the check carries the state). */
+.add-box { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; min-width: 48px; padding-right: 8px; font-size: 17px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.add-box input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.add-box .box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--ink-2); background: var(--page); pointer-events: none; }
+.add-box .add-word { pointer-events: none; }
+.box-check { display: none; width: 16px; height: 16px; fill: none; stroke: var(--mark-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.add-box:has(input:checked) .box { background: color-mix(in srgb, var(--hl) calc(var(--hl-alpha) * 100%), var(--page)); border: 2px solid var(--pen); }
+.add-box:has(input:checked) .box-check { display: block; }
+/* No deck picked yet: ink fill with a page-coloured check. */
+.paste-rows.no-deck .add-box:has(input:checked) .box { background: var(--ink); border-color: var(--ink); }
+.paste-rows.no-deck .add-box:has(input:checked) .box-check { stroke: var(--page); }
+.add-box:active .box { background: var(--rule); }
+.add-box:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+.row-remove { font-size: 15px; }
+/* Its box runs 8px past the field edge (.btn-text's -8px margin), past the row's 6px: the ring goes inside it. */
+.row-remove:focus-visible { outline-offset: -4px; }
+.row-fields { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 8px; align-items: start; }
+.row-fields > label { padding-top: 13px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
+.row-fields .input { min-height: 48px; padding: 11px 12px; font-size: 17px; line-height: 1.4; field-sizing: content; overflow-wrap: anywhere; }
+.row-fields .row-front { font-weight: 600; }
+.row-tags { margin-top: 2px; }
+.split-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.split-btn .check { display: block; width: 16px; height: 16px; stroke-width: 2.4; }
+/* The chosen split takes the Rules fill as well as its check, like a key that's on. */
+.split-btn[aria-pressed="true"] { background: var(--rule); }
+/* D139(3): "Your list for Chemistry is still here." under the deck line or chips: 15px ink, never red.
+   Empty, it takes no room (the column's gap is taken back), but stays in the page for the polite line. */
+.waiting-note { font-size: 15px; color: var(--ink); overflow-wrap: anywhere; text-wrap: pretty; }
+.compose > .waiting-note:empty { margin-top: calc(-1 * var(--s3)); }
+/* Shown, it sits 8px under the deck line or the chips (it belongs to them), not the column's 20px. */
+.compose > :is(.chips-field, .for-deck) + .waiting-note:not(:empty) { margin-top: calc(var(--s1) - var(--s3)); }
+.paste-more { margin-top: var(--s2); }
+.paste-more .paste-field { gap: var(--s1); }
+.paste-more .check-more { justify-self: start; margin-top: 4px; }
+.rest-note { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.paste-end { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--rule); }
+
+/* ======================================================================
+   R-C1 (D142, UI-19C): Both directions, the Reverse card cue and tags, the reload screen.
+   ====================================================================== */
+/* The checkbox sits 20px under Back's format hint; the helper is indented to the label's text (24px box + 10px gap). */
+.both-field { display: grid; justify-items: start; }
+.field > .both-field { margin-top: calc(20px - var(--s1)); } /* inside Back's field, whose gap is --s1 */
+.both-box { color: var(--ink); }
+.both-help { margin: 0 0 0 34px; max-width: 34rem; }
+/* No deck picked yet (Add card from Today): an ink fill and a page-coloured check. */
+.add-box.no-deck:has(input:checked) .box { background: var(--ink); border-color: var(--ink); }
+.add-box.no-deck:has(input:checked) .box-check { stroke: var(--page); }
+.add-box:has(input:disabled) { cursor: default; opacity: 0.5; }
+/* "Save card" and "Save 2 cards" keep one width in phone landscape too. */
+@media (min-width: 48em) and (max-height: 30em) {
+  .is-form .action-zone.add-zone .btn-primary { min-width: 11rem; }
+}
+/* Paste a list's zone: the box above Add N cards on phones; one row from 48em and in phone landscape (box left,
+   button right). */
+.paste-zone .zone-row { display: grid; gap: 4px; }
+.paste-zone .both-field { margin-bottom: 4px; }
+@media (min-width: 48em) {
+  .is-form .paste-zone .zone-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; align-self: stretch; }
+  .is-form .paste-zone .zone-row .both-field { margin: 0; }
+  .is-form .paste-zone .zone-row .btn-primary { margin-left: auto; }
+}
+@media (min-width: 48em) and (max-height: 30em) {
+  .is-form .action-zone.paste-zone .zone-row { flex: 1 1 auto; }
+}
+/* The edit sheet's line for a two-card row in the review (no box there: the structure is locked, D120). */
+.sheet .pair-line { margin: -4px 0 0; font-size: 15px; color: var(--ink-2); }
+.confirm-body { display: grid; gap: var(--s1); }
+/* A phone sheet taller than the screen (the edit sheet with its marks and Both directions) scrolls inside itself,
+   so its heading and Cancel never sit above the top edge. From 48em the centred dialog already does. */
+@media (max-width: 47.99em) {
+  .sheet { max-height: calc(100dvh - 24px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
+}
+
+/* ======================================================================
+   R-C2 typed answers (D144, D145, UI-19D; mockups/r-c2-plan.md §3, §4). Existing tokens and classes only:
+   the box is Both directions' (.add-box), the fields are .input, the labels the fields' 15px/600, the error
+   .field-error, the status the body ink at 15px/600 with no icon, colour or highlighter.
+   ====================================================================== */
+/* Type the answer sits 12px under Both directions' helper (Back's field gap is --s1). */
+.field > .both-field + .type-field { margin-top: calc(12px - var(--s1)); }
+/* UI-CRIT-19G (optional): no lone word on the helper's last line. D146(4): the box's own red line, under the
+   helper and indented like it. */
+.type-field .both-help { text-wrap: pretty; }
+.box-error { margin: 4px 0 0 34px; max-width: 34rem; text-wrap: pretty; }
+/* Its Also accept fields, inside its group, indented to the label's text (24px box + 10px gap). */
+.accept-group { justify-self: stretch; display: grid; gap: 12px; margin: 12px 0 0 34px; }
+.accept-group > .accept-help { margin-top: -4px; max-width: 34rem; }
+.accept-field .field-error { margin-top: -4px; }
+/* The review-mode edit sheet: the fields without the box, 20px under Back's hint. */
+.accept-group.is-flat { margin-left: 0; }
+.field > .accept-group.is-flat { margin-top: calc(20px - var(--s1)); }
+/* One line 52px, growing to 5 lines (17px × 1.4), then it scrolls. */
+.accept-input { min-height: 52px; max-height: calc(7em + 29px); overflow-y: auto; overflow-wrap: anywhere; }
+/* Bold and List while an Also accept field has focus: plain lines, so they're off (aria-disabled). */
+.fmt-key[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.fmt-key[aria-disabled="true"]:active, .fmt-key[aria-disabled="true"].is-down { background: transparent; transform: none; }
+@media (hover: hover) { .fmt-key[aria-disabled="true"]:hover { background: transparent; } }
+
+/* Review, before Check: "Your answer" and its field above Check answer, 12px apart. The slot loses Show
+   answer's 64px floor here, so the gap is exactly 12px. */
+.action-zone .type-answer { margin-bottom: 12px; }
+/* UI-CRIT-19G (optional): a line above the field (after Undo, R10) sits 24px over "Your answer", not 8px. */
+.action-zone > .review-notice:has(+ .type-answer) { margin-bottom: 24px; }
+.slot.is-type { min-height: 0; }
+.type-input { overflow-wrap: anywhere; }
+/* An expected answer of several lines: a textarea of 2 to 5 lines, then it scrolls. */
+.type-input.is-lines { min-height: calc(2.8em + 29px); max-height: calc(7em + 29px); overflow-y: auto; }
+/* Phone landscape (48em wide, under 30em tall): the field and Check answer share one row. */
+@media (min-width: 48em) and (max-height: 30em) {
+  .session .action-zone.is-typing { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: end; }
+  .action-zone.is-typing > .review-notice { grid-column: 1 / -1; }
+  .action-zone.is-typing .type-answer { margin-bottom: 0; }
+  .action-zone.is-typing .slot .btn-primary { width: auto; min-width: 10rem; }
+}
+
+/* After Check: "Your answer" and "Expected answer" under the ink rule, stacked on phones and side by side from
+   48em (two 14rem columns fit the 40rem column's card), then the status 16px under them. */
+.typed-result:focus { outline: none; }
+.rcard .typed-result .answer { animation: none; }
+.typed-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px 24px; margin: 0; }
+.typed-sides > div { min-width: 0; }
+.typed-sides dt { margin-bottom: 4px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
+.typed-sides dd { margin: 0; min-width: 0; }
+.typed-mine { font-size: 17px; line-height: 1.4; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.typed-mine.is-short { font-size: 22px; line-height: 1.35; font-weight: 500; }
+.typed-mine.is-none { font-size: 17px; font-weight: 400; color: var(--ink-2); }
+.typed-via { margin-top: 4px; font-size: 15px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+.typed-status { margin-top: 16px; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--ink); }
+
+/* ======================================================================
+   R-C3 Cloze subset (D152 to D154; mockups/r-c3-plan.md §11). Tokens only, no new colour: the gap is ink, the
+   lines ink-2, Make blank's pressed state the format bar's own .is-on; Basic's geometry never moves.
+   ====================================================================== */
+/* §11.1, D154(1): a bar with Make blank stays one row; at about 320px Make blank's label wraps to two lines. D155(3)
+   (UI-CRIT-20A): below 30em every format bar is words only (Add card, and the edit sheet in both modes), so the bars
+   look the same; every key stays at least 48×48 (List is 47px wide without its glyph). */
+.format-bar.has-blank { flex-wrap: nowrap; }
+.format-bar.has-blank .fmt-key { flex: none; min-width: 48px; }
+.format-bar.has-blank .fmt-key.is-blank { flex: 0 1 auto; min-width: 48px; }
+.fmt-key.is-blank .fmt-word { text-align: center; line-height: 1.1; }
+@media (max-width: 29.99em) {
+  .format-bar .fmt-glyph { display: none; }
+  .format-bar .fmt-key { padding-inline: 10px; min-width: 48px; }
+}
+/* §11.3: "Extra (optional)": the word "(optional)" in the body weight, ink-2. */
+.field label .opt { font-weight: 400; color: var(--ink-2); }
+/* The boxes' place under Back's hint: Both directions and Type the answer (as R-C1/R-C2 spaced them: 20px under
+   the hint, 12px between), or, while Front has a blank, one line in their place. */
+.field > .box-slot { display: grid; margin-top: calc(20px - var(--s1)); }
+.box-slot > .both-field + .type-field { margin-top: 12px; }
+.cloze-line { font-size: 15px; color: var(--ink-2); max-width: 34rem; text-wrap: pretty; }
+/* Desktop (48em and taller than 30em): the slot keeps the boxes' last height (--box-h, measured by Add card), so
+   the format bar and Save card don't move when the first blank appears. Phones keep their sticky zone instead. */
+@media (min-width: 48em) and (min-height: 30.01em) {
+  .box-slot.is-cloze { min-height: var(--box-h, 0px); }
+}
+/* §11.6: the gap. A fixed width (it never tells the answer's length), an ink underline, never the deck's highlight,
+   the accent or the error colour (D39e). "blank" is read in its place. */
+.gap { display: inline-block; inline-size: 3.5em; border-bottom: 2px solid var(--ink); vertical-align: -.12em; margin-inline: .1em; }
+@media (forced-colors: active) { .gap { border-bottom-color: CanvasText; } }
+/* The answer and Extra 12px under it, taking focus together (the answer's own animation, on the pair). */
+.cloze-answer:focus { outline: none; }
+.rcard .cloze-answer { animation: answer-in 200ms 60ms var(--ease) both; }
+.rcard .cloze-answer > .answer { animation: none; }
+.extra { margin-top: 12px; max-width: 60ch; font-size: 17px; line-height: 1.45; color: var(--ink-2); }
+.extra.marks ul.m-ul { list-style: disc; padding-left: 1.25em; }
+.extra.marks > * + *, .extra.marks li + li { margin-top: 4px; }
+.extra .m-p { white-space: pre-line; overflow-wrap: anywhere; }
+/* §11.5: Preview with several cards. One line under the head, then one scroller holding every card at its full
+   height (no scroll inside a card), in number order. No motion. */
+.preview-count { margin: -8px 0 0; font-size: 15px; color: var(--ink-2); flex: none; }
+/* QA-20A D2: the scroller (the "Cards" region) wraps the list, so the <ol> keeps its list semantics. */
+.preview-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.preview-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 16px; }
+.preview-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s3); }
+.preview-list .rcard { flex: none; animation: none; }
+.preview-list .rcard-body { overflow: visible; }
+.preview-list .rcard .ink-rule, .preview-list .rcard .answer, .preview-list .rcard .cloze-answer { animation: none; }
+.preview-sheet > .preview-refused { font-size: 17px; color: var(--ink-2); text-wrap: pretty; }

@@ -1,0 +1,39 @@
+/* R-D2 (D157; mockups/r-d2-plan.md §A): Tailwind v4 for the Stats page only.
+   - Two layers declared here, theme and utilities; the build also emits a third, `properties` (below). No preflight
+     (no reset, no element rules), so no other screen changes.
+   - Every class is prefixed "tw" (written with a colon after it), and so is every variable Tailwind adds.
+   - Automatic source detection is off: only the files in src/stats are scanned for classes.
+   - The palette and the font families are emptied and then point at the app's own tokens (app.css), so the four
+     themes (D39) apply as they do everywhere else. "inline" puts var(--page) and the rest straight into each
+     utility, so the value resolves on the element itself (a data-theme block on any element still works).
+   The app's CSS is unlayered, so it wins over both layers: an app element rule can override a utility on Stats.
+   What Tailwind adds globally besides the tw: classes (none of it styles an element):
+   - `@property` rules for the --tw-* variables its utilities compose (--tw-border-style, --tw-font-weight,
+     --tw-translate-x and the like; how many depends on the classes in use);
+   - a `properties` layer (`@layer properties`): the fallback for browsers without @property, whose universal rule
+     sets only --tw-* variables;
+   - `:root, :host` theme variables the classes use: --tw-spacing, and the named sizes in use (--tw-radius-lg,
+     --tw-radius-2xl when a class names it, --tw-leading-snug, --tw-font-weight-semibold and the like).
+   Imported once, from src/main.tsx, after the app's CSS. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../stats";
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-rule: var(--rule);
+  --color-progress: var(--progress);
+  --color-primary-bg: var(--primary-bg);
+  --color-primary-fg: var(--primary-fg);
+  --color-ring: var(--ring);
+  --color-error: var(--error);
+
+  --font-*: initial;
+  --font-heading: var(--font-head);
+  --font-body: var(--font-body);
+}

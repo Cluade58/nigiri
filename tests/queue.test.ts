@@ -4,10 +4,10 @@ import { Rating } from 'ts-fsrs';
 import type { Card } from '../src/lib/db';
 import type { Grade } from '../src/lib/scheduler';
 import { WAIT_WINDOW_MS, computeDue, leftCount, pickNext, progressFraction } from '../src/lib/queue';
-import { DAY, SEC, T0, at, makeCard, rate, scheduler } from './helpers';
+import { DAY, NO_NOTES, SEC, T0, at, frontOf, makeCard, rate, scheduler } from './helpers';
 
 const none = new Map();
-const due = (cards: Card[], now: Date) => computeDue({ cards, tests: none, firstReviewAt: none, now }).due;
+const due = (cards: Card[], now: Date) => computeDue({ cards, tests: none, firstReviewAt: none, notesToday: NO_NOTES, now }).due;
 
 describe('session order across two decks', () => {
   it('studied cards most overdue first, then new cards in writing order; a learning card that comes due goes before the remaining new cards', async () => {
@@ -23,13 +23,13 @@ describe('session order across two decks', () => {
     const order: string[] = [];
 
     let now = at(10 * SEC);
-    expect(due(cards, now).map((c) => c.front)).toEqual(['b0', 'a1', 'a2', 'b1']);
+    expect(due(cards, now).map(frontOf)).toEqual(['b0', 'a1', 'a2', 'b1']);
 
     const step = (grade: Grade) => {
       const d = due(cards, now);
       const pick = pickNext(d, cards, session, now);
       if (pick.kind !== 'card') throw new Error(`expected a card, got ${pick.kind}`);
-      order.push(pick.card.front);
+      order.push(frontOf(pick.card));
       const next = rate(s, pick.card, grade, now);
       cards = cards.map((c) => (c.id === next.id ? next : c));
       session.add(next.id);
@@ -40,7 +40,7 @@ describe('session order across two decks', () => {
     now = new Date(now.getTime() + 10 * SEC);
     step(Rating.Good); // a2
     now = new Date(now.getTime() + 60 * SEC); // a1 is due again
-    expect(due(cards, now).map((c) => c.front)).toEqual(['a1', 'b1']);
+    expect(due(cards, now).map(frontOf)).toEqual(['a1', 'b1']);
     step(Rating.Good); // a1 comes before b1, the remaining new card
     step(Rating.Good); // b1
     expect(order).toEqual(['b0', 'a1', 'a2', 'a1', 'b1']);
@@ -50,7 +50,7 @@ describe('session order across two decks', () => {
   it('from a deck page, only that deck is queued', async () => {
     const s = await scheduler();
     const cards = [makeCard(s, 'A', at(-2), 'a'), makeCard(s, 'B', at(-1), 'b')];
-    expect(due(cards.filter((c) => c.deckId === 'A'), T0).map((c) => c.front)).toEqual(['a']);
+    expect(due(cards.filter((c) => c.deckId === 'A'), T0).map(frontOf)).toEqual(['a']);
   });
 });
 

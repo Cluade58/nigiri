@@ -7,7 +7,7 @@ import type { Card, Test } from '../src/lib/db';
 import { computeDue, leftCount, pickNext } from '../src/lib/queue';
 import { isNewCard } from '../src/lib/scheduler';
 import { planLine, studyEarlyCount } from '../src/lib/testCopy';
-import { DAY, SEC, T0, makeCard, rate, scheduler } from './helpers';
+import { DAY, frontOf, makeCard, NO_NOTES, rate, scheduler, SEC, T0 } from './helpers';
 
 const TEST_DAY = '2026-11-14'; // Saturday: 5 days left, so 10 new cards make a share of 2 a day
 const tests = new Map<string, Test>([['D', { deckId: 'D', date: TEST_DAY }]]);
@@ -25,18 +25,18 @@ async function deck() {
 describe('the includeHeldBack option (D63)', () => {
   it('without it, the share holds 8 of 10 new cards back; with it, every new card is due, in the same order', async () => {
     const { cards } = await deck();
-    const normal = computeDue({ cards, tests, firstReviewAt: new Map(), now: T0 });
-    expect(normal.due.map((c) => c.front)).toEqual(['old', 'c0', 'c1', 'e0']);
+    const normal = computeDue({ cards, tests, firstReviewAt: new Map(), notesToday: NO_NOTES, now: T0 });
+    expect(normal.due.map(frontOf)).toEqual(['old', 'c0', 'c1', 'e0']);
     expect(normal.heldBack.size).toBe(8);
 
-    const early = computeDue({ cards, tests, firstReviewAt: new Map(), now: T0 }, { includeHeldBack: true });
+    const early = computeDue({ cards, tests, firstReviewAt: new Map(), notesToday: NO_NOTES, now: T0 }, { includeHeldBack: true });
     // Studied cards most overdue first, then new cards in writing order (D3); nothing is held back.
-    expect(early.due.map((c) => c.front)).toEqual(['old', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'e0']);
+    expect(early.due.map(frontOf)).toEqual(['old', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'e0']);
     expect(early.heldBack.size).toBe(0);
     // The share itself is the same: the option changes what the session queues, not the plan.
     expect([...early.shares.get('D')!.allowed]).toEqual([...normal.shares.get('D')!.allowed]);
     // From the deck page the session is that deck only.
-    const deckOnly = computeDue({ cards: cards.filter((c) => c.deckId === 'D'), tests, firstReviewAt: new Map(), now: T0 }, { includeHeldBack: true });
+    const deckOnly = computeDue({ cards: cards.filter((c) => c.deckId === 'D'), tests, firstReviewAt: new Map(), notesToday: NO_NOTES, now: T0 }, { includeHeldBack: true });
     expect(deckOnly.due).toHaveLength(11);
   });
 
@@ -47,7 +47,7 @@ describe('the includeHeldBack option (D63)', () => {
     const session = new Set<string>();
     const before = new Map(cards.map((c) => [c.id, c.dueAt.getTime()]));
     let now = T0;
-    const early = () => computeDue({ cards, tests, firstReviewAt, now }, { includeHeldBack: true }).due;
+    const early = () => computeDue({ cards, tests, firstReviewAt, notesToday: NO_NOTES, now }, { includeHeldBack: true }).due;
     expect(leftCount(early(), cards, session, now)).toBe(11);
 
     // Rate the overdue card and the first 5 new cards Good, then stop (the ✕).
@@ -55,7 +55,7 @@ describe('the includeHeldBack option (D63)', () => {
     for (let i = 0; i < 6; i++) {
       const pick = pickNext(early(), cards, session, now);
       if (pick.kind !== 'card') throw new Error(`expected a card, got ${pick.kind}`);
-      rated.push(pick.card.front);
+      rated.push(frontOf(pick.card));
       const next = rate(s, pick.card, Rating.Good, now);
       if (isNewCard(pick.card)) firstReviewAt.set(next.id, now);
       cards = cards.map((c) => (c.id === next.id ? next : c));
@@ -67,7 +67,7 @@ describe('the includeHeldBack option (D63)', () => {
 
     // Back on the deck page: 5 first seen today ≥ today's share of ⌈10 ÷ 5⌉ = 2, so none left today,
     // and the other 5 can still be studied early.
-    const page = computeDue({ cards, tests, firstReviewAt, now });
+    const page = computeDue({ cards, tests, firstReviewAt, notesToday: NO_NOTES, now });
     const share = page.shares.get('D')!;
     expect(share.share).toBe(0);
     expect(page.due).toHaveLength(0);
@@ -80,7 +80,7 @@ describe('the includeHeldBack option (D63)', () => {
 
     // Tomorrow the share spreads what's left: 5 over 4 days, so 2.
     const tomorrow = new Date(T0.getTime() + DAY);
-    const next = computeDue({ cards, tests, firstReviewAt: new Map(), now: tomorrow });
+    const next = computeDue({ cards, tests, firstReviewAt: new Map(), notesToday: NO_NOTES, now: tomorrow });
     expect(next.shares.get('D')!.share).toBe(2);
   });
 
@@ -88,12 +88,12 @@ describe('the includeHeldBack option (D63)', () => {
     const { s, cards: all } = await deck();
     let cards: Card[] = all.filter((c) => c.deckId === 'D');
     const firstReviewAt = new Map<string, Date>();
-    for (const c of computeDue({ cards, tests, firstReviewAt, now: T0 }, { includeHeldBack: true }).due) {
+    for (const c of computeDue({ cards, tests, firstReviewAt, notesToday: NO_NOTES, now: T0 }, { includeHeldBack: true }).due) {
       const next = rate(s, c, Rating.Good, T0);
       if (isNewCard(c)) firstReviewAt.set(c.id, T0);
       cards = cards.map((x) => (x.id === next.id ? next : x));
     }
-    const page = computeDue({ cards, tests, firstReviewAt, now: T0 });
+    const page = computeDue({ cards, tests, firstReviewAt, notesToday: NO_NOTES, now: T0 });
     expect(page.heldBack.size).toBe(0);
     expect(page.shares.get('D')!.unseen).toBe(0);
     expect(planLine(page.shares.get('D')!, TEST_DAY, T0)).toBeNull();
@@ -119,12 +119,12 @@ describe('the share over a week after studying early (LS-2 W1, W2)', () => {
       },
       /** What the deck page shows at `now`. */
       page(now: Date) {
-        const r = computeDue({ cards, tests: weekTests, firstReviewAt, now });
+        const r = computeDue({ cards, tests: weekTests, firstReviewAt, notesToday: NO_NOTES, now });
         const share = r.shares.get('D')!;
         return {
           share: share.share,
           unseen: share.unseen,
-          newDue: r.due.filter(isNewCard).map((c) => c.front),
+          newDue: r.due.filter(isNewCard).map(frontOf),
           pill: studyEarlyCount(r.heldBack.size, testDay, now),
           line: planLine(share, testDay, now),
         };
@@ -134,7 +134,7 @@ describe('the share over a week after studying early (LS-2 W1, W2)', () => {
        * due ones, or every new card when studying early. Returns the fronts it rated.
        */
       study(now: Date, { early = false, limit = Infinity } = {}) {
-        const queue = computeDue({ cards, tests: weekTests, firstReviewAt, now }, { includeHeldBack: early }).due.filter(isNewCard);
+        const queue = computeDue({ cards, tests: weekTests, firstReviewAt, notesToday: NO_NOTES, now }, { includeHeldBack: early }).due.filter(isNewCard);
         const picked = queue.slice(0, limit);
         picked.forEach((c, i) => {
           const t = new Date(now.getTime() + i * 10 * SEC);
@@ -142,7 +142,7 @@ describe('the share over a week after studying early (LS-2 W1, W2)', () => {
           firstReviewAt.set(c.id, t);
           cards = cards.map((x) => (x.id === next.id ? next : x));
         });
-        return picked.map((c) => c.front);
+        return picked.map(frontOf);
       },
     };
   }

@@ -1,11 +1,10 @@
-// XP (D73), levels and the ten sushi ranks (D79), and the deck bar's Solid (D74). Everything is counted from saved
+// XP (D73) and levels and the ten sushi ranks (D79). Everything is counted from saved
 // reviews and cards, like the streak: nothing new is stored, so Export and Restore carry it all, and
 // the number can go down when a card (and its reviews) is deleted. XP never depends on the rating.
 // Days are the phone's local calendar days (D58). Pure: no function reads the clock.
 import { NBSP } from './copy';
-import type { Card, Review } from './db';
+import type { Card, Note, Review } from './db';
 import { cardsPerDay, totalsOf } from './progress';
-import { isNewCard } from './scheduler';
 import { localDayKey, startOfLocalDayOffset } from './time';
 
 export const XP_PER_REVIEW = 10;
@@ -14,12 +13,32 @@ export const XP_BONUS = 20;
 
 /** What XP is counted from: each review's own id, card and time, plus the revlog's before-review dueAt. */
 export type XpReview = Pick<Review, 'id' | 'cardId' | 'reviewTime' | 'dueAt'>;
-export type XpCard = Pick<Card, 'id' | 'dueAt'>;
+/**
+ * R-A (D133): the set-aside marks are optional; a card without them was never set aside.
+ * R-C1 (D141): `noteId`, so the bonus can tell a card's sibling (the other direction of the same note).
+ */
+export type XpCard = Pick<Card, 'id' | 'noteId' | 'dueAt' | 'suspendedAt' | 'suspendedSpans'>;
+/** R-C1 (D140): writing XP is counted per note. R-B (D137): a note without `origin` was written. */
+export type XpNote = Pick<Note, 'id' | 'origin'>;
+
+/** D137: written on Add card, not pasted. Only written notes earn writing XP (R2; D140: per note). */
+export function isWritten(note: Pick<Note, 'origin'>): boolean {
+  return note.origin !== 'paste';
+}
+
+/**
+ * D133 (LS-19A): whether a card was set aside at moment `t`. An open suspendedAt runs forever; a closed
+ * span counts from its start up to, not including, its end. Pure: no clock.
+ */
+export function setAsideAt(card: Pick<XpCard, 'suspendedAt' | 'suspendedSpans'>, t: number): boolean {
+  if (card.suspendedAt != null && card.suspendedAt.getTime() <= t) return true;
+  return (card.suspendedSpans ?? []).some((s) => s.from.getTime() <= t && t < s.to.getTime());
+}
 
 export interface XpParts {
   /** R1: 10 × the different cards reviewed on each local day, added over every day. */
   review: number;
-  /** R2: 15 × the cards that exist. */
+  /** R2: 15 × the written notes that exist (D137: pasted ones earn none; D140: a Reverse note earns 15 once). */
   writing: number;
   /** R3: 20 for each local day that earned the bonus. */
   bonus: number;
@@ -47,6 +66,10 @@ function firstAtOrAfter(list: readonly XpReview[], t: number): number {
  * card's dueAt if it has none. The day earns it when every card in S has a review from F to the end
  * of that local day. S empty: the day's review earns it. A review whose card is gone can't exist
  * (deleting a card deletes its reviews), and is skipped if it does.
+ * R-A (D133): a card set aside at the day's end (the start of the next local day) isn't in that day's
+ * S, judged by its spans, so bringing it back later never takes back a past day's bonus.
+ * R-C1 (D141): nor is a card whose sibling (another card of its note) has a review that day: only one
+ * card of a note comes up each day, so the other was resting, not waiting.
  */
 export function bonusDays(cards: readonly XpCard[], reviews: readonly XpReview[]): Set<string> {
   const index = indexReviews(cards, reviews);
@@ -62,7 +85,7 @@ export function bonusDays(cards: readonly XpCard[], reviews: readonly XpReview[]
   const earned = new Set<string>();
   for (const [key, f] of firstOfDay) {
     const end = startOfLocalDayOffset(new Date(f), 1).getTime();
-    const ok = waiting(index, f).every(({ next }) => next !== null && next.reviewTime.getTime() < end);
+    const ok = waiting(index, f, end).every(({ next }) => next !== null && next.reviewTime.getTime() < end);
     if (ok) earned.add(key);
   }
   return earned;
@@ -70,12 +93,23 @@ export function bonusDays(cards: readonly XpCard[], reviews: readonly XpReview[]
 
 interface ReviewIndex {
   stored: Map<string, number>;
+  /** Each existing card, for its set-aside marks. */
+  byId: Map<string, XpCard>;
   /** Each existing card's reviews, by time, ties by review id. */
   perCard: Map<string, XpReview[]>;
+  /** Each note's cards (D141's siblings). */
+  byNote: Map<string, string[]>;
 }
 
 function indexReviews(cards: readonly XpCard[], reviews: readonly XpReview[]): ReviewIndex {
   const stored = new Map(cards.map((c) => [c.id, c.dueAt.getTime()]));
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const byNote = new Map<string, string[]>();
+  for (const c of cards) {
+    const list = byNote.get(c.noteId);
+    if (list) list.push(c.id);
+    else byNote.set(c.noteId, [c.id]);
+  }
   const perCard = new Map<string, XpReview[]>();
   for (const r of reviews) {
     if (!stored.has(r.cardId)) continue;
@@ -84,11 +118,28 @@ function indexReviews(cards: readonly XpCard[], reviews: readonly XpReview[]): R
     list.push(r);
   }
   for (const list of perCard.values()) list.sort(byTimeThenId);
-  return { stored, perCard };
+  return { stored, byId, perCard, byNote };
 }
 
-/** S at moment `f`, each card with its first review at or after `f` (null if none). */
-function waiting(index: ReviewIndex, f: number): { cardId: string; next: XpReview | null }[] {
+/** D141: another card of this card's note has a review from `f` to `dayEnd` (that day, from its first review). */
+function siblingReviewed(index: ReviewIndex, cardId: string, f: number, dayEnd: number): boolean {
+  const card = index.byId.get(cardId);
+  if (!card) return false;
+  for (const other of index.byNote.get(card.noteId) ?? []) {
+    if (other === cardId) continue;
+    const list = index.perCard.get(other);
+    if (!list) continue;
+    const i = firstAtOrAfter(list, f);
+    if (i < list.length && list[i].reviewTime.getTime() < dayEnd) return true;
+  }
+  return false;
+}
+
+/**
+ * S at moment `f`, each card with its first review at or after `f` (null if none). A card set aside at
+ * `dayEnd` (D133) is left out.
+ */
+function waiting(index: ReviewIndex, f: number, dayEnd: number): { cardId: string; next: XpReview | null }[] {
   const out: { cardId: string; next: XpReview | null }[] = [];
   for (const [cardId, list] of index.perCard) {
     const i = firstAtOrAfter(list, f);
@@ -96,6 +147,8 @@ function waiting(index: ReviewIndex, f: number): { cardId: string; next: XpRevie
     const next = i < list.length ? list[i] : null;
     const dueAtF = next ? next.dueAt.getTime() : index.stored.get(cardId)!;
     if (dueAtF > f) continue; // came due after F: not required
+    if (setAsideAt(index.byId.get(cardId)!, dayEnd)) continue; // set aside when the day ended: not required
+    if (siblingReviewed(index, cardId, f, dayEnd)) continue; // its sibling came up that day: it was resting
     out.push({ cardId, next });
   }
   return out;
@@ -103,15 +156,15 @@ function waiting(index: ReviewIndex, f: number): { cardId: string; next: XpRevie
 
 /** S for a day whose first review is at `f`: the ids of the studied cards that were waiting then. */
 export function waitingAt(cards: readonly XpCard[], reviews: readonly XpReview[], f: Date): string[] {
-  return waiting(indexReviews(cards, reviews), f.getTime()).map((w) => w.cardId);
+  return waiting(indexReviews(cards, reviews), f.getTime(), startOfLocalDayOffset(f, 1).getTime()).map((w) => w.cardId);
 }
 
-/** D73's XP. The total is the sum of the three parts. */
-export function xpOf(cards: readonly XpCard[], reviews: readonly XpReview[]): XpParts {
+/** D73's XP. The total is the sum of the three parts. R-C1 (D140): writing XP counts `notes`. */
+export function xpOf(cards: readonly XpCard[], reviews: readonly XpReview[], notes: readonly XpNote[]): XpParts {
   const kept = new Set(cards.map((c) => c.id));
   const live = reviews.filter((r) => kept.has(r.cardId));
   const review = XP_PER_REVIEW * totalsOf(cardsPerDay(live), cards).cardsReviewed;
-  const writing = XP_PER_CARD * cards.length;
+  const writing = XP_PER_CARD * notes.filter(isWritten).length;
   const bonus = XP_BONUS * bonusDays(cards, live).size;
   return { review, writing, bonus, total: review + writing + bonus };
 }
@@ -211,38 +264,4 @@ export function levelLine(info: LevelInfo): string {
   return `Level ${info.level}, ${info.xp.toLocaleString()}${NBSP}XP`;
 }
 
-// ---------- The deck bar (D74) ----------
-
-export const SOLID_GAP_MS = 14 * 86_400_000;
-export type Stage = 'new' | 'learning' | 'solid';
-
-/**
- * New = never reviewed. Solid = reviewed, with a current gap (dueAt − lastReviewAt) of at least 14
- * days; being overdue doesn't change it. Everything else reviewed is Learning.
- */
-export function stageOf(card: Pick<Card, 'state' | 'dueAt' | 'lastReviewAt'>): Stage {
-  if (isNewCard(card)) return 'new';
-  if (!card.lastReviewAt) return 'learning';
-  return card.dueAt.getTime() - card.lastReviewAt.getTime() >= SOLID_GAP_MS ? 'solid' : 'learning';
-}
-
-export interface StageCounts {
-  solid: number;
-  learning: number;
-  new: number;
-}
-
-export function stageCounts(cards: readonly Pick<Card, 'state' | 'dueAt' | 'lastReviewAt'>[]): StageCounts {
-  const out: StageCounts = { solid: 0, learning: 0, new: 0 };
-  for (const c of cards) out[stageOf(c)] += 1;
-  return out;
-}
-
-/** "4 solid, 5 learning, 3 new", zero parts left out, in this order. */
-export function stageLine(c: StageCounts): string {
-  const parts: string[] = [];
-  if (c.solid) parts.push(`${c.solid} solid`);
-  if (c.learning) parts.push(`${c.learning} learning`);
-  if (c.new) parts.push(`${c.new} new`);
-  return parts.join(', ');
-}
+// The deck bar's stages moved to src/lib/stages.ts in R-D1 (D148, D150): D74's 14-day Solid is retired.

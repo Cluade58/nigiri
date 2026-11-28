@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // GitHub Pages serves the app from /nigiri/ (publishing.md). Routes are hash routes,
@@ -14,6 +15,9 @@ export default defineConfig({
   base: '/nigiri/',
   plugins: [
     react(),
+    // R-D2 (D157): Tailwind for the Stats page only. Its one entry, src/stats/tailwind.css, has no preflight, prefixes
+    // every class with "tw" and scans only src/stats, so no other screen changes.
+    tailwindcss(),
     VitePWA({
       strategies: 'generateSW',
       registerType: 'prompt',

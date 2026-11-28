@@ -49,14 +49,15 @@ describe('export', () => {
     await fill(db);
     const file = JSON.parse(await exportBackupText(db, at(10 * MIN)));
     expect(file.app).toBe('nigiri');
-    expect(file.format).toBe(1);
+    expect(file.format).toBe(3);
     expect(file.exportedAt).toBe(at(10 * MIN).toISOString());
     expect(file.scheduler).toEqual({ package: 'ts-fsrs', version: '6.0.0', model: 'FSRS-7' });
     expect(file.decks).toHaveLength(2);
+    expect(file.notes).toHaveLength(2);
     expect(file.cards).toHaveLength(2);
     expect(file.reviews).toHaveLength(3);
     expect(file.tests).toEqual([expect.objectContaining({ date: '2026-11-20' })]);
-    expect(file.settings).toEqual({ minutesPerDay: 25, lastWhatsNewSeen: null });
+    expect(file.settings).toEqual({ minutesPerDay: 25, lastWhatsNewSeen: null, dailyGoalXp: null, subjects: [] });
     expect(typeof file.cards[0].dueAt).toBe('string');
     expect(file.cards[0].dueAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
     expect(backupFileName(T0)).toBe('nigiri-backup-2026-11-09.json');
@@ -112,7 +113,7 @@ describe('restore', () => {
     const cases: [string, (f: ReturnType<typeof JSON.parse>) => unknown, RegExp][] = [
       ['not JSON', () => '{ this is not json', /isn't a Nigiri backup/],
       ['the wrong app', (f) => ({ ...f, app: 'anki' }), /isn't a Nigiri backup/],
-      ['the wrong format', (f) => ({ ...f, format: 2 }), /different version of Nigiri \(format 2\)/],
+      ['the wrong format', (f) => ({ ...f, format: 4 }), /different version of Nigiri \(format 4\)/],
       ['the wrong model', (f) => ({ ...f, scheduler: { ...f.scheduler, model: 'FSRS-6' } }), /different way of scheduling/],
       ['a bad date', (f) => ({ ...f, cards: [{ ...f.cards[0], dueAt: 'last Tuesday' }, f.cards[1]] }), /date that isn't a real date/],
       ['an impossible date', (f) => ({ ...f, reviews: [{ ...f.reviews[0], reviewTime: '2026-13-40T00:00:00.000Z' }, ...f.reviews.slice(1)] }), /date that isn't a real date/],
@@ -120,6 +121,16 @@ describe('restore', () => {
       ['a duplicate id', (f) => ({ ...f, cards: [f.cards[0], { ...f.cards[1], id: f.cards[0].id }] }), /same card twice/],
       ['a dangling deck reference', (f) => ({ ...f, cards: [{ ...f.cards[0], deckId: 'no-such-deck' }, f.cards[1]] }), /deck that isn't in this backup/],
       ['a dangling card reference', (f) => ({ ...f, reviews: [{ ...f.reviews[0], cardId: 'no-such-card' }, ...f.reviews.slice(1)] }), /card that isn't in this backup/],
+      [
+        // LS-7: both decks exist, but the review names the other one.
+        'a review in a different deck than its card',
+        (f) => {
+          const r = f.reviews[0];
+          const otherDeck = f.decks.find((d: { id: string }) => d.id !== r.deckId).id;
+          return { ...f, reviews: [{ ...r, deckId: otherDeck }, ...f.reviews.slice(1)] };
+        },
+        /^A review belongs to a different deck than its card\.$/,
+      ],
       ['a test for a missing deck', (f) => ({ ...f, tests: [{ deckId: 'gone', date: '2026-11-20' }] }), /test belongs to a deck/],
       ['a rating of 5', (f) => ({ ...f, reviews: [{ ...f.reviews[0], rating: 5 }, ...f.reviews.slice(1)] }), /rating Nigiri doesn't know/],
       ['a number that is not finite', (f) => ({ ...f, cards: [{ ...f.cards[0], stability: 'NaN' }, f.cards[1]] }), /number that can't be read/],
@@ -137,6 +148,15 @@ describe('restore', () => {
       });
     }
 
+    it("a review in its card's deck passes, and Settings' line for one that isn't reads plainly", () => {
+      // The untouched export passes, so the deck check above only rejects a real mismatch.
+      expect(checkBackup(JSON.stringify(good)).ok).toBe(true);
+      expect(good.reviews.every((r: { cardId: string; deckId: string }) => good.cards.find((c: { id: string }) => c.id === r.cardId).deckId === r.deckId)).toBe(true);
+      expect(restoreRejectLine('A review belongs to a different deck than its card.')).toBe(
+        'Not restored. A review belongs to a different deck than its card, so nothing changed. Tap Restore a backup to pick another.',
+      );
+    });
+
     it('checks before touching anything, even when the bad record is last', async () => {
       const f = structuredClone(good);
       f.reviews[f.reviews.length - 1].rating = 0;
@@ -145,8 +165,8 @@ describe('restore', () => {
     });
   });
 
-  it('the format number is 1', () => {
-    expect(BACKUP_FORMAT).toBe(1);
+  it('the format number is 3 (R-C3, D152)', () => {
+    expect(BACKUP_FORMAT).toBe(3);
     expect(exportBackup).toBeTypeOf('function');
   });
 });

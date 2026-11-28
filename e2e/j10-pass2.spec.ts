@@ -37,9 +37,12 @@ test('J10: a practice round shows every card and writes nothing (D77)', async ({
     await rate(page, 'Good');
   }
   await page.getByRole('link', { name: 'Back to home' }).click();
+  // R-E: the streak has its own tile on Today; the rank, level and XP are on Goal + rank.
+  const streak = page.getByRole('region', { name: /in a row/ });
   const you = page.getByRole('region', { name: /Rice Grain|Level/ }).first();
-  await expect(you).toContainText('1 day in a row');
-  const youBefore = await you.innerText();
+  await expect(streak).toContainText('1 day in a row');
+  await expect(you).toContainText(/Level \d+, \d+\sXP/);
+  const youBefore = `${await streak.innerText()}\n${await you.innerText()}`;
 
   const before = { stores: await readAllStores(page), local: await readLocal(page) };
   expect(before.stores.reviews).toHaveLength(3);
@@ -122,8 +125,8 @@ test('J10: a practice round shows every card and writes nothing (D77)', async ({
   await expect(page.getByRole('heading', { name: 'Biology' })).toBeVisible();
   await page.getByRole('link', { name: 'Today', exact: true }).click();
   // XP and streak are unchanged.
-  await expect(you).toContainText('1 day in a row');
-  expect(await you.innerText()).toBe(youBefore);
+  await expect(streak).toContainText('1 day in a row');
+  expect(`${await streak.innerText()}\n${await you.innerText()}`).toBe(youBefore);
 
   // An address for a deck that doesn't exist goes home, like the deck page.
   await page.goto('./#/deck/nope/practice');
@@ -156,10 +159,10 @@ test('J10: deleting from the Added list corrects the "Saved." line and moves foc
   await expect(rows.first().getByRole('button')).toBeFocused();
 });
 
-test('J10: Settings in three tiles, no Home link, Export the one filled button', async ({ page }) => {
+test('J10: Settings in tiles, no Home link, Export the one filled button', async ({ page }) => {
   await page.goto('./#/settings');
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-  await expect(page.locator('.settings-tiles > .tile')).toHaveCount(3);
+  await expect(page.locator('.settings-tiles > .tile')).toHaveCount(5); // Backup, Theme, Daily goal (D89), How, Privacy
   await expect(page.getByRole('link', { name: 'Home' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Today', exact: true })).toBeVisible(); // the tab bar
   const main = page.getByRole('main');

@@ -1,24 +1,23 @@
-// D73 (XP), D79 (levels and the ten ranks) and D74 (Solid): tests T1 to T7 and S2. T6 is LS-5's table (B5).
+// D73 (XP) and D79 (levels and the ten ranks): tests T1 to T6. T6 is LS-5's table (B5). D74's Solid (T7, S2) is
+// retired in R-D1: the five stages are tested in tests/stages.test.ts.
 // Fixed clock T0 = 2026-11-09T15:00:00Z, the pinned scheduler, and the real saveRating and reviewCard.
 // The time zone is UTC here unless a test says otherwise (tests/setup.ts sets New York for other files).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Rating } from 'ts-fsrs';
-import type { Card, NigiriDb } from '../src/lib/db';
+import type { NigiriDb } from '../src/lib/db';
 import { exportBackupText, restoreBackup } from '../src/lib/backup';
-import { addCard, createDeck, deleteCard, saveCardText, saveRating, snapshotOf } from '../src/lib/saves';
-import { State, previewDue, reviewCard, type Grade } from '../src/lib/scheduler';
+import { addCard, createDeck, deleteNote, saveRating, snapshotOf } from '../src/lib/saves';
+import { State, previewDue, type Grade } from '../src/lib/scheduler';
 import { NBSP } from '../src/lib/copy';
 import { localDayKey } from '../src/lib/time';
 import {
   RANKS,
   RANK_STARTS,
-  SOLID_GAP_MS,
   bonusDays,
   levelOf,
   needFor,
   nextLine,
   rankOf,
-  stageOf,
   waitingAt,
   xpOf,
   xpOfDay,
@@ -26,7 +25,7 @@ import {
   type XpCard,
   type XpReview,
 } from '../src/lib/xp';
-import { DAY, MIN, SEC, T0, at, freshDb, makeCard, scheduler } from './helpers';
+import { DAY, MIN, SEC, T0, at, freshDb, saveText, scheduler } from './helpers';
 
 const H = 3_600_000;
 const ORIGINAL_TZ = process.env.TZ;
@@ -46,7 +45,7 @@ afterEach(() => {
 });
 
 async function xpIn(d: NigiriDb) {
-  return xpOf(await d.cards.toArray(), await d.reviews.toArray());
+  return xpOf(await d.cards.toArray(), await d.reviews.toArray(), await d.notes.toArray());
 }
 async function rateStored(d: NigiriDb, id: string, grade: Grade, tap: Date) {
   const s = await scheduler();
@@ -114,22 +113,24 @@ describe('T2: the rating never changes XP', () => {
 // ---------- Pure fixtures for T3 and T4 ----------
 let rid = 0;
 const rev = (cardId: string, time: Date, dueAt: Date, id = `r${String(rid++).padStart(4, '0')}`): XpReview => ({ id, cardId, reviewTime: time, dueAt });
-const card = (id: string, dueAt: Date): XpCard => ({ id, dueAt });
+const card = (id: string, dueAt: Date): XpCard => ({ id, noteId: id, dueAt });
+/** D140: each pure card is its own written note here, so writing XP is 15 per card as before. */
+const xpOfCards = (cards: readonly XpCard[], reviews: readonly XpReview[]) => xpOf(cards, reviews, cards.map((c) => ({ id: c.noteId })));
 
 describe('T3: once per card per local day', () => {
   it('4 reviews on day 1 and 1 on day 2 earn 20', () => {
     const c = card('a', at(30 * DAY));
     const reviews = [rev('a', T0, T0), rev('a', at(MIN), at(MIN)), rev('a', at(2 * MIN), at(2 * MIN)), rev('a', at(3 * MIN), at(3 * MIN)), rev('a', at(DAY), at(DAY))];
-    expect(xpOf([c], reviews).review).toBe(20);
+    expect(xpOfCards([c], reviews).review).toBe(20);
   });
   it('splits at local midnight in America/New_York', () => {
     const c = card('a', at(30 * DAY));
     // 23:59 on 9 November and 00:01 on 10 November in New York (EST, UTC−5).
     const reviews = [rev('a', new Date('2026-11-10T04:59:00Z'), T0), rev('a', new Date('2026-11-10T05:01:00Z'), T0)];
-    expect(xpOf([c], reviews).review).toBe(10); // UTC: one day
+    expect(xpOfCards([c], reviews).review).toBe(10); // UTC: one day
     process.env.TZ = 'America/New_York';
     try {
-      expect(xpOf([c], reviews).review).toBe(20);
+      expect(xpOfCards([c], reviews).review).toBe(20);
     } finally {
       process.env.TZ = 'UTC';
     }
@@ -172,7 +173,7 @@ describe('T4: the bonus', () => {
   it('(e) S empty: one review earns it', () => {
     const reviews = [rev('n', T0, at(-DAY))];
     expect(waitingAt([card('n', at(DAY))], reviews, T0)).toEqual([]);
-    expect(xpOf([card('n', at(DAY))], reviews).bonus).toBe(20);
+    expect(xpOfCards([card('n', at(DAY))], reviews).bonus).toBe(20);
   });
   it('(f) a card first reviewed at F is not in S', () => {
     const cards = [card('n', at(DAY)), card('m', at(DAY))];
@@ -188,7 +189,7 @@ describe('T4: the bonus', () => {
   it('two qualifying sessions in a day earn one +20', () => {
     const cards = [card('a', at(10 * DAY))];
     const reviews = [rev('a', earlier, earlier), rev('a', T0, at(-H)), rev('a', at(5 * H), at(10 * DAY))];
-    const xp = xpOf(cards, reviews);
+    const xp = xpOfCards(cards, reviews);
     expect(bonusDays(cards, reviews).has(day)).toBe(true);
     expect(xp.bonus).toBe(2 * 20); // 8 days ago (S empty) and today, once each
   });
@@ -220,7 +221,7 @@ describe('T5: XP follows the saved data', () => {
     expect(before).toEqual({ review: 40, writing: 30, bonus: 40, total: 110 });
 
     const text = await exportBackupText(db, at(2 * DAY));
-    await deleteCard(db, x.id);
+    await deleteNote(db, x.id);
     const after = await xpIn(db);
     expect(before.total - after.total).toBe(15 + 20);
     expect(after.bonus).toBe(before.bonus);
@@ -242,7 +243,7 @@ describe('T5: XP follows the saved data', () => {
     await rateStored(db, x.id, Rating.Good, at(DAY)); // z waits and isn't reviewed: no bonus that day
     const before = await xpIn(db);
     expect(before.bonus).toBe(20);
-    await deleteCard(db, z.id);
+    await deleteNote(db, z.id);
     const after = await xpIn(db);
     // z took 15 (writing) and 10 (one review day) with it, and the next day's bonus appeared.
     expect(after.bonus).toBe(40);
@@ -255,7 +256,7 @@ describe('T5: XP follows the saved data', () => {
     const x = (await addCard(db, s, { deckId: deck.id, front: 'x', back: 'x' }, T0)).card;
     await rateStored(db, x.id, Rating.Good, at(MIN));
     const before = await xpIn(db);
-    await saveCardText(db, x.id, { front: 'x edited', back: '**bold**' });
+    await saveText(db, x.id, { front: 'x edited', back: '**bold**' });
     expect(await xpIn(db)).toEqual(before);
     previewDue(s, (await db.cards.get(x.id))!, at(DAY));
     expect(await xpIn(db)).toEqual(before);
@@ -309,46 +310,5 @@ describe('T6: levels and ranks (D79, LS-5)', () => {
     expect(nextLine(levelOf(100))).toBe(`140${NBSP}XP to Cucumber Roll`);
     expect(nextLine(levelOf(30339))).toBe(`1${NBSP}XP to Omakase`);
     expect(nextLine(levelOf(30340))).toBe(`1,580${NBSP}XP to level 39`);
-  });
-});
-
-describe('T7: Solid (D74)', () => {
-  it('follows the gap between the last review and the due date', async () => {
-    const s = await scheduler();
-    const fresh = makeCard(s, 'd', T0);
-    expect(stageOf(fresh)).toBe('new');
-
-    const good = { ...fresh, ...reviewCard(s, fresh, Rating.Good, T0).card };
-    expect((good.dueAt.getTime() - T0.getTime()) / DAY).toBeCloseTo(4.78, 1);
-    expect(stageOf(good)).toBe('learning');
-
-    const easy = { ...fresh, ...reviewCard(s, fresh, Rating.Easy, T0).card };
-    expect((easy.dueAt.getTime() - T0.getTime()) / DAY).toBeCloseTo(13.15, 1);
-    expect(stageOf(easy)).toBe('learning');
-
-    const solid: Card = { ...good, state: State.Review, lastReviewAt: T0, dueAt: new Date(T0.getTime() + SOLID_GAP_MS) };
-    expect(stageOf(solid)).toBe('solid');
-    expect(stageOf({ ...solid, dueAt: new Date(T0.getTime() + 13.99 * DAY) })).toBe('learning');
-
-    const again = { ...solid, ...reviewCard(s, solid, Rating.Again, solid.dueAt).card };
-    expect(again.state).toBe(State.Relearning);
-    expect(stageOf(again)).toBe('learning');
-    const back = { ...again, ...reviewCard(s, again, Rating.Good, again.dueAt).card };
-    expect(stageOf(back)).toBe('learning');
-
-    // Overdue doesn't matter: stageOf never looks at the clock.
-    expect(stageOf(solid)).toBe('solid');
-    expect(stageOf({ ...solid, lastReviewAt: null })).not.toBe('solid');
-  });
-
-  it('S2: a new card, Good at T0, then Good at its due time', async () => {
-    const s = await scheduler();
-    const c0 = makeCard(s, 'd', T0);
-    const c1 = { ...c0, ...reviewCard(s, c0, Rating.Good, T0).card };
-    const c2 = { ...c1, ...reviewCard(s, c1, Rating.Good, c1.dueAt).card };
-    const first = (c1.dueAt.getTime() - T0.getTime()) / DAY;
-    const second = (c2.dueAt.getTime() - c1.dueAt.getTime()) / DAY;
-    console.log(`S2: first interval ${first.toFixed(2)} days, second interval ${second.toFixed(2)} days, Solid after the second Good: ${stageOf(c2)}`);
-    expect(second).toBeGreaterThan(first);
   });
 });

@@ -1,12 +1,15 @@
-// Tiles shared by Today and Progress (plan §4, §6; round 1 plan §2, §5): You, Last 7 days, and the deck
-// rows with their bar. Every number comes from saved reviews and cards (D67, D73). Charts are
-// aria-hidden with a text twin.
+// Tiles shared by Today and Progress (plan §4, §6; round 1 plan §2, §5; R-E): You, Last 7 days, Today's Streak and
+// Goal + rank, and the deck rows with their bar. Every number comes from saved reviews and cards (D67, D73). Charts
+// are aria-hidden with a text twin.
 import { format } from 'date-fns';
 import { Link } from 'react-router';
 import { cards, plural, NBSP } from '../lib/copy';
 import type { Deck } from '../lib/db';
-import { calendarWeeks, daysStudiedIn, heatStep, lastDays, streakOf, stripDays } from '../lib/progress';
-import { RANKS, levelLine, levelOf, nextLine, rankIndex, rankStart, stageLine, type StageCounts } from '../lib/xp';
+import { goalLabel } from '../lib/onboarding';
+import { daysStudiedIn, heatStep, lastDays, streakOf, stripDays } from '../lib/progress';
+import { STAGE_ORDER, stageLine, stageTotal, type StageCounts } from '../lib/stages';
+import { withAside } from '../lib/testCopy';
+import { RANKS, levelLine, levelOf, nextLine, rankIndex, rankStart } from '../lib/xp';
 import { parseDayKey } from '../lib/time';
 import { Chevron } from './Icons';
 import { deckStyle } from './deckStyle';
@@ -24,30 +27,6 @@ export function StreakLines({ perDay, now }: { perDay: ReadonlyMap<string, numbe
     <div className="you-streak">
       {current > 0 ? <p className="streak-num">{plural(current, 'day')} in a row</p> : <p className="streak-zero">Review a card to start a streak.</p>}
       {best >= 1 && <p className="t-secondary streak-best">Best: {plural(best, 'day')}</p>}
-    </div>
-  );
-}
-
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-/**
- * This week and the ones before it, Monday to Sunday (plan §2): past days ruled, studied days in the
- * heat steps, later days dashed, today ringed (filled once it has a review). aria-hidden: the caller
- * says it in words.
- */
-export function WeekCal({ perDay, now, weeks }: { perDay: ReadonlyMap<string, number>; now: Date; weeks: number }) {
-  const rows = calendarWeeks(perDay, now, weeks);
-  return (
-    <div className="week-cal" aria-hidden="true">
-      {LETTERS.map((l, i) => (
-        <span key={`h${i}`} className="wc-head">
-          {l}
-        </span>
-      ))}
-      {rows.flat().map((c) => {
-        const state = c.isFuture ? 'is-later' : c.count > 0 ? `heat-${heatStep(c.count)}` : 'is-none';
-        return <span key={c.key} className={`wc ${state}${c.isToday ? ' is-today' : ''}`} />;
-      })}
     </div>
   );
 }
@@ -79,15 +58,6 @@ export function DayStrip({ perDay, now, fillToday = false }: { perDay: ReadonlyM
 /** "Studied on 5 of the last 7 days." for Done's strip. */
 export const stripText = (perDay: ReadonlyMap<string, number>, now: Date) => `Studied on ${daysStudiedIn(perDay, now, 7)} of the last 7 days.`;
 
-/** "Studied on 9 of the last 22 days." for a WeekCal, counting to today. */
-export function studiedText(perDay: ReadonlyMap<string, number>, now: Date, weeks: number): string {
-  const past = calendarWeeks(perDay, now, weeks)
-    .flat()
-    .filter((c) => !c.isFuture);
-  const studied = past.filter((c) => c.count > 0).length;
-  return `Studied on ${studied} of the last ${past.length} days.`;
-}
-
 /** A 10px capsule (plan §2, §5): the progress colour inside a progress-coloured border. */
 function XpMeter({ fraction }: { fraction: number }) {
   return (
@@ -98,10 +68,10 @@ function XpMeter({ fraction }: { fraction: number }) {
 }
 
 /**
- * The You tile (plan §2, §4, D75, D79): the 56px rank badge, the rank as the heading, "Level 5, 1,240 XP", the XP meter, what's
- * left to the next level, then the streak. On Today it adds the four-week calendar and See progress.
+ * The You tile on Progress (plan §2, §4, D75, D79): the 56px rank badge, the rank as the heading, "Level 5, 1,240 XP",
+ * the XP meter, what's left to the next level, then the streak. R-E: Today has its own Streak and Goal + rank tiles.
  */
-export function YouTile({ xp, perDay, now, onToday }: { xp: number; perDay: ReadonlyMap<string, number>; now: Date; onToday: boolean }) {
+export function YouTile({ xp, perDay, now }: { xp: number; perDay: ReadonlyMap<string, number>; now: Date }) {
   const info = levelOf(xp);
   return (
     <section className="tile you" aria-labelledby="you-title">
@@ -118,16 +88,79 @@ export function YouTile({ xp, perDay, now, onToday }: { xp: number; perDay: Read
       <p className="you-next">{nextLine(info)}</p>
       {xp === 0 && <p className="you-next">Each card you write earns 15{NBSP}XP.</p>}
       <StreakLines perDay={perDay} now={now} />
-      {onToday && (
-        <>
-          <WeekCal perDay={perDay} now={now} weeks={4} />
-          <p className="sr-only">{studiedText(perDay, now, 4)}</p>
-          <Link className="row-link see-progress" to="/progress">
-            See progress
-            <Chevron />
-          </Link>
-        </>
+    </section>
+  );
+}
+
+/**
+ * Today's Streak tile (R-E §1, D131): the streak line is the heading ("12 days in a row", or how to start one), the
+ * best under it, then Done's strip of the last 7 days ending today, with Done's sentence for screen readers. At every
+ * width the tile is its own height (D164: on desktop it tops the You stack beside Study). No controls.
+ */
+export function StreakTile({ perDay, now }: { perDay: ReadonlyMap<string, number>; now: Date }) {
+  const { current, best } = streakOf(perDay, now);
+  return (
+    <section className="tile streak-tile" aria-labelledby="streak-title">
+      <div className="st-head">
+        <h2 className="tile-title" id="streak-title">
+          {current > 0 ? `${plural(current, 'day')} in a row` : 'Review a card to start a streak.'}
+        </h2>
+        {best >= 1 && <p className="t-secondary st-best">Best: {plural(best, 'day')}</p>}
+      </div>
+      <DayStrip perDay={perDay} now={now} />
+      <p className="sr-only">{stripText(perDay, now)}</p>
+    </section>
+  );
+}
+
+/** Today's goal ring (D89, R-E): 40px, the progress colour on the Rules track, no Nigi. It says its words itself. */
+function GoalRing40({ xp, goal }: { xp: number; goal: number }) {
+  const r = 18.5;
+  const c = 2 * Math.PI * r;
+  const k = Math.min(1, xp / goal);
+  return (
+    <span className="tg-ring" role="img" aria-label={`Daily goal: ${goalLabel(xp, goal)}`}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle className="t" cx="20" cy="20" r={r} />
+        {k > 0 && <circle className="f" cx="20" cy="20" r={r} strokeDasharray={`${(c * k).toFixed(1)} ${c.toFixed(1)}`} />}
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * Today's Goal + rank tile (R-E §1, D162 Q1 = B): one link to Progress (the 32px badge, the rank as the heading, its
+ * level line, "See progress" for screen readers, a chevron), then, with a daily goal, the 40px ring beside "Daily
+ * goal" and today's XP toward it (D89: read only). At 0 XP, how the first XP comes.
+ */
+export function GoalRankTile({ xp, goal, todayXp }: { xp: number; goal: number | null; todayXp: number }) {
+  const info = levelOf(xp);
+  return (
+    <section className="tile goal-rank" aria-labelledby="rank-title">
+      <Link className="rank-row" to="/progress">
+        <span className="rr-badge">
+          <RankIcon rank={info.rank} size={32} />
+        </span>
+        {/* Spaces between the pieces, so the link's name reads "Yellowtail Level 17, 3,240 XP See progress". */}
+        <div className="rr-text">
+          <h2 className="rr-name" id="rank-title">
+            {info.rank}
+          </h2>{' '}
+          <span className="rr-level">{levelLine(info)}</span> <span className="sr-only">See progress</span>
+        </div>
+        <Chevron />
+      </Link>
+      {goal !== null && (
+        <div className="today-goal">
+          <GoalRing40 xp={todayXp} goal={goal} />
+          {/* The ring says these words; shown once to the eye, read once by its label. */}
+          <p className="tg-text" aria-hidden="true">
+            <span className="tg-label">Daily goal</span>
+            <span className="tg-num">{goalLabel(todayXp, goal)}</span>
+          </p>
+        </div>
       )}
+      {xp === 0 && <p className="tg-earn">Each card you write earns 15{NBSP}XP.</p>}
     </section>
   );
 }
@@ -168,17 +201,17 @@ export function RankLadder({ xp }: { xp: number }) {
 }
 
 /**
- * New / Learning / Solid (plan §5, D74): Solid in the progress colour, Learning in its light tint, New
- * empty, left to right, sized by count. aria-hidden: the words sit beside it.
+ * The stage bar (R-D1, D150; replaces D74's New / Learning / Solid): Mature, Young, Learning, Relearning, New, left
+ * to right, each part sized by its count (at least 4px on a row, 6px on the cover, round1.css §5), empty parts left
+ * out. Set-aside cards aren't in the counts. No active cards: no bar. aria-hidden: the words sit beside it.
  */
 export function StageMeter({ counts, size }: { counts: StageCounts; size: 'row' | 'cover' }) {
-  const total = counts.solid + counts.learning + counts.new;
-  if (total === 0) return null;
-  const parts = (['solid', 'learning', 'new'] as const).filter((k) => counts[k] > 0);
+  if (stageTotal(counts) === 0) return null;
+  const parts = STAGE_ORDER.filter((k) => counts[k] > 0);
   return (
     <span className={`meter is-stages is-${size}`} aria-hidden="true">
       {parts.map((k) => (
-        <span key={k} className={`m-${k}`} style={{ flexGrow: counts[k] }} />
+        <span key={k} className={`is-${k}`} style={{ flexGrow: counts[k] }} />
       ))}
     </span>
   );
@@ -232,19 +265,24 @@ export interface DeckRow {
   count: number;
   due: number;
   testDay: string | null;
+  /** R-D1: over cards not set aside; `aside` counts the rest (stages + aside = count). */
   stages: StageCounts;
+  aside: number;
 }
 
 /**
  * The deck list's ruled rows (Today's Decks tile and the Decks tab). `stages` (the Decks tab, pass 2 O2)
- * writes the stage counts into the sub line: "12 cards: 4 solid, 3 new", after the test day when a test is
- * ahead: "Test Nov 18. 35 cards: 30 learning, 5 new" (UI-CRIT-7 c, D78). Only non-zero parts; it wraps.
+ * writes the stage counts into the sub line: "12 cards: 3 mature, 3 young, 2 learning, 1 relearning, 3 new"
+ * (R-D1, D150), after the test day when a test is ahead: "Test Nov 18. 35 cards: 30 young, 5 new" (UI-CRIT-7 c,
+ * D78). Only non-zero parts; it wraps. Set-aside cards aren't in the bar, so the line ends ", 1 set aside" (D133's
+ * withAside) and its numbers add up to the card count. Today says the same words to screen readers only.
  */
 export function DeckRows({ rows, stages: withStages = false }: { rows: readonly DeckRow[]; stages?: boolean }) {
   return (
     <ul className="decks">
-      {rows.map(({ deck, count, due, testDay, stages }) => {
+      {rows.map(({ deck, count, due, testDay, stages, aside }) => {
         const spelled = withStages && count > 0;
+        const words = withAside(stageLine(stages), aside).replace(/^, /, '');
         return (
           <li key={deck.id}>
             <Link className="deck" to={`/deck/${deck.id}`} style={deckStyle(deck.colour)}>
@@ -252,12 +290,12 @@ export function DeckRows({ rows, stages: withStages = false }: { rows: readonly 
               <span>
                 <span className="name">{deck.name}</span>{' '}
                 <span className="sub">
-                  {spelled ? `${testDay ? `${testDay}. ` : ''}${cards(count)}: ${stageLine(stages)}` : (testDay ?? (count === 0 ? 'No cards yet' : cards(count)))}
+                  {spelled ? `${testDay ? `${testDay}. ` : ''}${cards(count)}: ${words}` : (testDay ?? (count === 0 ? 'No cards yet' : cards(count)))}
                 </span>
                 {count > 0 && (
                   <>
                     <StageMeter counts={stages} size="row" />
-                    {!spelled && <span className="sr-only">, {stageLine(stages)}</span>}
+                    {!spelled && <span className="sr-only">, {words}</span>}
                   </>
                 )}
               </span>

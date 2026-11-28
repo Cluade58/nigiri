@@ -4,22 +4,15 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useApp } from '../app/context';
-import { CheckColour } from '../components/Icons';
-import { deckStyle } from '../components/deckStyle';
 import { OUT_OF_SPACE, notSaved } from '../lib/copy';
-import { DECK_COLOURS, type DeckColour } from '../lib/db';
+import type { DeckColour } from '../lib/db';
 import { isQuotaError } from '../lib/errors';
 import { createDeck } from '../lib/saves';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { getSettings } from '../lib/db';
+import { subjectsWithoutDeck } from '../lib/subjects';
+import { ColourField, DeckPreview } from './deckForm';
 import { useTitle } from './useTitle';
-
-const COLOUR_NAMES: Record<DeckColour, string> = {
-  green: 'Green',
-  blue: 'Blue',
-  pink: 'Pink',
-  orange: 'Orange',
-  yellow: 'Yellow',
-  purple: 'Purple',
-};
 
 export function NewDeck() {
   useTitle('New deck');
@@ -35,6 +28,11 @@ export function NewDeck() {
   const savingRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const firstColour = useRef<HTMLInputElement>(null);
+  // D90: onboarding's subjects that don't have a deck yet, as name ideas. A tap fills the name.
+  const ideas = useLiveQuery(async () => {
+    const [settings, decks] = await Promise.all([getSettings(db), db.decks.toArray()]);
+    return subjectsWithoutDeck(settings.subjects, decks.map((d) => d.name));
+  }, [db]);
 
   useEffect(() => {
     nameRef.current?.focus({ preventScroll: true });
@@ -113,47 +111,42 @@ export function NewDeck() {
           )}
         </div>
 
-        <fieldset className="field" aria-describedby={colourError ? 'colour-error' : undefined}>
-          <legend>Colour</legend>
-          <div className="colours" aria-invalid={colourError || undefined}>
-            {DECK_COLOURS.map((c, i) => (
-              <label className="colour" key={c} style={deckStyle(c)}>
-                <input
-                  ref={i === 0 ? firstColour : undefined}
-                  type="radio"
-                  name="colour"
-                  value={c}
-                  aria-label={COLOUR_NAMES[c]}
-                  checked={colour === c}
-                  onChange={() => {
-                    setColour(c);
-                    setColourError(false);
-                  }}
-                />
-                <span className="fill" />
-                <CheckColour />
-              </label>
-            ))}
-          </div>
-          {colourError && (
-            <p className="field-error" id="colour-error">
-              Pick a colour
-            </p>
-          )}
-        </fieldset>
-
-        {/* Pass 2 C2: how the deck will look in the deck list, live as you type and pick. A picture only:
-            the name and colour fields already say it all. No animation. */}
-        <div className="deck-preview" aria-hidden="true">
-          <p className="preview-label">In your deck list</p>
-          <div className="tile preview-tile" style={colour ? deckStyle(colour) : undefined}>
-            <span className={colour ? 'swatch' : 'swatch is-unset'} />
-            <span className="preview-text">
-              <span className={name.trim() ? 'name' : 'name is-placeholder'}>{name.trim() || 'Your deck'}</span>
-              <span className="sub">0 cards</span>
+        {ideas && ideas.length > 0 && (
+          <div className="name-ideas" role="group" aria-labelledby="ideas-label">
+            <span className="label" id="ideas-label">
+              Your subjects
             </span>
+            <div className="name-chips">
+              {ideas.map((idea) => (
+                <button
+                  key={idea}
+                  className="name-chip"
+                  type="button"
+                  onClick={() => {
+                    setName(idea);
+                    setNameError(false);
+                    // The name is done; the colour is next (you still pick it, D90).
+                    if (!colour) firstColour.current?.focus();
+                  }}
+                >
+                  {idea}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
+
+        <ColourField
+          colour={colour}
+          error={colourError}
+          firstRef={firstColour}
+          onPick={(c) => {
+            setColour(c);
+            setColourError(false);
+          }}
+        />
+
+        <DeckPreview name={name} colour={colour} sub="0 cards" />
       </form>
 
       <div className="action-zone">
