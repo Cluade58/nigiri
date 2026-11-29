@@ -1,102 +1,128 @@
-// Nigi's onboarding (D105-D112, D122; mockups/v3-revision-plan.md Part B): the intro story, Goal (step 1
-// of 2), Subjects (step 2 of 2), then the hold finale. It always draws in the default Ink + Cobalt + Snow
-// tokens (D106), scoped to this root; the stored theme isn't touched.
-// D122: one Nigi for Goal, Subjects and Hold. The top bar and the anchor (Nigi and its bubble) sit
-// outside the re-keyed step, so Nigi is never redrawn between steps: it travels in from the intro's
-// drawing (FLIP with element.animate), lands, and only nod-hops when its pose changes. Skip is on every
-// step, Hold and the question included: it saves nothing, marks onboarding done and goes to Today.
-// Back on Goal reopens the intro on shot 5, settled. Only Yes on the finale saves (one write, D91).
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+// Nigi's onboarding (D105-D112, D166-D168, D175-D179; mockups/r-g-plan.md): the full-screen story that plays by
+// itself, then the questions, Goal (step 1 of 2) and Subjects (step 2 of 2), full screen on the Snow page, then the
+// Cobalt fill and Nigi's cheer, then Today. It always draws in the default Ink + Cobalt + Snow tokens (D106), scoped
+// to this root; the stored theme isn't touched.
+//
+// "I want to learn" and Skip intro (or Esc) go to Goal and save nothing. One Nigi for both steps (D122): the top bar
+// and the anchor (Nigi and its bubble) sit outside the re-keyed step, so Nigi is never redrawn between steps; it
+// travels in from the story's end frame (FLIP with element.animate), or fades in after Skip intro, lands, and only
+// nod-hops when its pose changes. Start learning saves the goal and the subjects in one write (D91), then the
+// onboarded flag; a step's Skip saves nothing but the flag. Light music plays underneath from the first tap
+// (music.ts), and Android phones get a light tick on each pick (haptic, parts.tsx).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useApp } from '../../app/context';
+import { useMediaQuery } from '../../app/hooks';
 import { BackIcon, CheckChip } from '../../components/Icons';
 import { NigiPose, Sparkle, type Pose } from '../../components/Nigi';
-import { useMediaQuery } from '../../app/hooks';
 import { DAILY_GOALS, type DailyGoal } from '../../lib/db';
-import { GOAL_EG } from '../../lib/onboarding';
-import {
-  MANY_LINE,
-  MAX_SUBJECTS,
-  MAX_SUBJECT_LENGTH,
-  OTHER_LINES,
-  SUBJECT_CHIPS,
-  cleanSubject,
-  sameSubject,
-  subjectLine,
-} from '../../lib/subjects';
-import { Finale, FinaleFill, holdLine } from './Finale';
-import { Intro, NIGI_OUT, SETTLE_FRAMES, SETTLE_MS, canAnimate, type IntroReturn } from './Intro';
-import { REDUCED, type Move, type NigiApi } from './parts';
+import { GOAL_EG, markOnboarded, saveOnboarding } from '../../lib/onboarding';
+import { MANY_LINE, MAX_SUBJECTS, MAX_SUBJECT_LENGTH, OTHER_LINES, SUBJECT_CHIPS, cleanSubject, sameSubject, subjectLine } from '../../lib/subjects';
+import { CHEER_MS, FILL_MS, FinaleFill, STILL_MS } from './Finale';
+import { Intro } from './Intro';
+import { FADE, MusicEngine, TRACK_LUFS, gainFor, musicAllowedHere, type MusicView } from './music';
+import { MusicPill } from './MusicPill';
+import { NIGI_OUT, REDUCED, SETTLE_FRAMES, SETTLE_MS, canAnimate, haptic, type Move, type NigiApi, type NigiSpot } from './parts';
 
-export type Step = 'intro' | 'goal' | 'subjects' | 'hold';
+type Step = 'story' | 'goal' | 'subjects';
 
-/** Dev only (screenshots): ?ob=goal|subjects|hold|question starts on that step. */
-function devStart(): { step: Step; question: boolean } {
-  if (!import.meta.env.DEV) return { step: 'intro', question: false };
+/** ?ob=goal|subjects starts on that step (QA, screenshots; in every build, like the story's ?t= and ?end=). */
+function startStep(): Step {
   const v = new URLSearchParams(location.search).get('ob');
-  if (v === 'goal' || v === 'subjects' || v === 'hold') return { step: v, question: false };
-  if (v === 'question') return { step: 'hold', question: true };
-  return { step: 'intro', question: false };
+  return v === 'goal' || v === 'subjects' ? v : 'story';
 }
 
 const GOAL_FIRST = 'First, a daily goal. What feels doable?';
 const SUBJECTS_FIRST = 'Good job. Now, what are you studying?';
-/** D122: Goal → Subjects, the pose changes to the cheer (with its nod-hop) 120 ms in. */
+/** D122: Goal to Subjects, the pose changes to the cheer (with its nod-hop) 120 ms in. */
 const SUBJECTS_POSE_AT = 120;
-/** How long the intro stays over Goal as an inert overlay while its parts fade. */
-const INTRO_FADE_MS = { travel: 240, skip: 150 } as const;
+/**
+ * How long the story stays over Goal as an inert layer while it fades: 60 + 150 ms after "I want to learn" (a
+ * fade-through, D180: Goal's text only comes in from 210 ms), 150 after Skip.
+ */
+const STORY_FADE_MS = { travel: 210, skip: 150 } as const;
 
 /** What the one Nigi is doing. */
 interface NigiState {
   pose: Pose;
   line: string;
   move: Move;
-  sparks: boolean;
-  crouch: boolean;
-  bubble: boolean;
 }
 
-function entryNigi(step: Step, question: boolean): NigiState {
-  const base: NigiState = { pose: 'calm', line: GOAL_FIRST, move: { name: 'none', key: 0 }, sparks: false, crouch: false, bubble: true };
-  if (step === 'subjects') return { ...base, pose: 'cheer', line: SUBJECTS_FIRST };
-  if (step === 'hold') return question ? { ...base, pose: 'cheer', bubble: false } : { ...base, line: holdLine([]) };
-  return base;
+const entryNigi = (step: Step): NigiState =>
+  step === 'subjects' ? { pose: 'cheer', line: SUBJECTS_FIRST, move: { name: 'none', key: 0 } } : { pose: 'calm', line: GOAL_FIRST, move: { name: 'none', key: 0 } };
+
+/** The music engine for as long as onboarding shows: fetched 1 s after the first frame (at once on a step). */
+function useMusic(delayMs: number): { engine: MusicEngine; view: MusicView } {
+  const [engine] = useState(() => new MusicEngine(`${import.meta.env.BASE_URL}nigi/music.m4a`, { allowed: musicAllowedHere(), level: gainFor(TRACK_LUFS) }));
+  const view = useSyncExternalStore(engine.subscribe, engine.getView);
+  useEffect(() => {
+    engine.open();
+    const raf = requestAnimationFrame(() => engine.load(delayMs));
+    return () => {
+      cancelAnimationFrame(raf);
+      engine.close();
+    };
+  }, [engine, delayMs]);
+  return { engine, view };
 }
 
 /**
- * Back, the Pop Stepper dots (D110) and Skip, on every step (D122). Inert while Yes saves (CR-13 m5),
- * so neither can leave the finale with a save still running.
+ * Back (Subjects only; Goal keeps its slot empty, so the bar never shifts), the Pop Stepper dots (D110), Skip and
+ * Music, at the story's pill positions: Music in the top-right corner, in the same box as in the story (D180). Tab:
+ * Back, Skip, Music. Inert while Start learning saves (CR-13 m5).
  */
-function TopBar({ step, onBack, onSkip, inert }: { step: Step; onBack: () => void; onSkip: () => void; inert: boolean }) {
+function TopBar({
+  step,
+  onBack,
+  onSkip,
+  inert,
+  music,
+  onMusic,
+  musicSlot,
+}: {
+  step: Step;
+  onBack: () => void;
+  onSkip: () => void;
+  inert: boolean;
+  music: MusicView;
+  onMusic: () => void;
+  musicSlot: boolean;
+}) {
   const n = step === 'goal' ? 1 : 2;
   return (
     <div className="ob-top" inert={inert || undefined}>
-      <button className="btn-text ob-back" type="button" onClick={onBack}>
-        <BackIcon />
-        Back
-      </button>
-      <div className="ob-dots" aria-hidden="true" style={step === 'hold' ? { visibility: 'hidden' } : undefined}>
+      <div className="ob-top-l">
+        {step === 'subjects' && (
+          <button className="ob-pill ob-back" type="button" onClick={onBack}>
+            <BackIcon />
+            Back
+          </button>
+        )}
+      </div>
+      <div className="ob-dots" aria-hidden="true">
         <span className={n === 1 ? 'is-on' : 'is-done'} />
         <span className={n === 2 ? 'is-on' : ''} />
       </div>
-      {step !== 'hold' && <span className="sr-only">Step {n} of 2</span>}
-      <button className="btn-text ob-skip" type="button" onClick={onSkip}>
-        Skip
-      </button>
+      <span className="sr-only">Step {n} of 2</span>
+      <div className="ob-top-r">
+        {/* A step's Skip leaves: it never starts the music (data-no-music). */}
+        <button className="ob-pill ob-skip-s" type="button" data-no-music="" onClick={onSkip}>
+          Skip
+        </button>
+        <MusicPill music={music} onToggle={onMusic} reserve={musicSlot} />
+      </div>
     </div>
   );
 }
 
-/** How Nigi arrives at the anchor: travelling from the intro's drawing, or fading in. */
+/** How Nigi arrives at the anchor: travelling from the story's end frame, or fading in. */
 interface Arrival {
   kind: 'travel' | 'fade';
-  from: DOMRect | null;
+  from: NigiSpot | null;
   key: number;
 }
 
-/**
- * The anchor (D122): Nigi and its bubble. Phones and portrait tablets: a row under the top bar (88px,
- * 64px under 700px tall). From 64em and on a landscape phone: the intro frame's box on the left, Nigi
- * where the drawn Nigi sits in the frame, the bubble under it (nigi.css).
- */
+/** The anchor (D122): Nigi and its bubble, the pair centred above the step. */
 function Anchor({
   nigi,
   arrival,
@@ -110,7 +136,7 @@ function Anchor({
   boxRef: RefObject<HTMLDivElement | null>;
   animsRef: RefObject<Animation[]>;
 }) {
-  // FLIP: measure where Nigi is now, start it where the intro drew it, and let it travel (300) after a
+  // FLIP: measure where Nigi is now, start it exactly where the story drew it, and let it travel (300) after a
   // 90 ms wait and a 60 ms crouch; then it lands (180). Skip intro: it fades in (240) and lands.
   useLayoutEffect(() => {
     const el = boxRef.current;
@@ -120,11 +146,11 @@ function Anchor({
     if (arrival.kind === 'travel' && arrival.from) {
       const to = el.getBoundingClientRect();
       const f = arrival.from;
-      const k = f.width / to.width;
+      const k = f.size / to.width;
       const dx = f.left - to.left;
       const dy = f.top - to.top;
       const src = `translate(${dx}px, ${dy}px) scale(${k})`;
-      const crouch = `translate(${dx}px, ${dy + f.height * 0.04}px) scale(${k}, ${k * 0.96})`;
+      const crouch = `translate(${dx}px, ${dy + f.size * 0.04}px) scale(${k}, ${k * 0.96})`;
       move = el.animate(
         [
           { transform: src, offset: 0 },
@@ -150,24 +176,16 @@ function Anchor({
   }, [arrival?.key]);
 
   const late = arrival?.kind === 'travel' && arrival.from !== null && !reduced;
-  const bubble = ['ob-bubble', nigi.bubble ? '' : 'is-gone', late ? 'is-late' : ''].filter(Boolean).join(' ');
   return (
     <div className="ob-anchor">
-      <div className={nigi.crouch && !reduced ? 'ob-nigi is-crouch' : 'ob-nigi'} ref={boxRef} aria-hidden="true">
+      <div className="ob-nigi" ref={boxRef} aria-hidden="true">
         <div className="ob-nigi-land">
           <div key={nigi.move.key} className={nigi.move.name === 'none' ? 'ob-nigi-body' : `ob-nigi-body is-${nigi.move.name}`}>
             <NigiPose pose={nigi.pose} />
           </div>
         </div>
-        {nigi.sparks && (
-          <span key={`s${nigi.move.key}`} className="ob-nigi-sparks">
-            <Sparkle colour="y" className="ob-sp s1" />
-            <Sparkle colour="p" className="ob-sp s2" />
-            <Sparkle colour="y" className="ob-sp s3" />
-          </span>
-        )}
       </div>
-      <p className={bubble} role="status">
+      <p className={late ? 'ob-bubble is-late' : 'ob-bubble'} role="status">
         <span className="sr-only">Nigi says: </span>
         {/* Re-keyed per line, so a new line crossfades in (120 ms) in the same bubble. */}
         <span className="ob-say" key={nigi.line}>
@@ -222,31 +240,41 @@ function GoalStep({ goal, onPick, onContinue, reduced, nigi }: { goal: DailyGoal
   const listRef = useRef<HTMLDivElement>(null);
   const hlRef = useRef<HTMLSpanElement>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
+  const placed = useRef(false);
 
-  // Focus moves at the tap (D122), even while the content is still fading in.
+  // Focus moves at the press (D122), even while the content is still fading in.
   useEffect(() => {
     headRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // The highlight slides to the picked row (transform only; its height is set, not animated).
+  // The highlight slides to the picked row or tile (transform only, x and y; its size is set, not animated). Its
+  // first placement and a resize jump straight there.
   useLayoutEffect(() => {
     const list = listRef.current;
     const hl = hlRef.current;
     if (!list || !hl) return;
-    const place = () => {
+    const place = (slide: boolean) => {
       const row = list.querySelector<HTMLElement>(`[data-xp="${goal}"]`);
       if (!row) return;
+      if (!slide) hl.style.transition = 'none';
+      hl.style.width = `${row.offsetWidth}px`;
       hl.style.height = `${row.offsetHeight}px`;
-      hl.style.transform = `translateY(${row.offsetTop}px)`;
+      hl.style.transform = `translate(${row.offsetLeft}px, ${row.offsetTop}px)`;
+      if (!slide) {
+        void hl.offsetWidth;
+        hl.style.transition = '';
+      }
     };
-    place();
-    const ro = new ResizeObserver(place);
+    place(placed.current);
+    placed.current = true;
+    const ro = new ResizeObserver(() => place(false));
     ro.observe(list);
     return () => ro.disconnect();
   }, [goal]);
 
   function pick(g: DailyGoal) {
     onPick(g);
+    haptic(8);
     nigi.say(GOAL_LINES[g]);
     nigi.react();
   }
@@ -269,7 +297,9 @@ function GoalStep({ goal, onPick, onContinue, reduced, nigi }: { goal: DailyGoal
               <input type="radio" name="ob-goal" value={g} checked={goal === g} onChange={() => pick(g)} />
               <span className="ob-radio" aria-hidden="true" />
               <span className="ob-goal-text">
-                <span className="ob-xp">{g} XP a day</span>
+                <span className="ob-xp">
+                  <span className="ob-xp-n">{g}</span> <span className="ob-xp-u">XP a day</span>
+                </span>
                 <span className="ob-eg">{GOAL_EG[g]}</span>
               </span>
             </label>
@@ -295,14 +325,20 @@ function SubjectsStep({
   picked,
   typed,
   onChange,
-  onContinue,
+  onStart,
+  saving,
+  error,
+  startRef,
   reduced,
   nigi,
 }: {
   picked: string[];
   typed: string[];
   onChange: (picked: string[], typed: string[]) => void;
-  onContinue: () => void;
+  onStart: () => void;
+  saving: boolean;
+  error: string;
+  startRef: RefObject<HTMLButtonElement | null>;
   reduced: boolean;
   nigi: NigiApi;
 }) {
@@ -336,7 +372,8 @@ function SubjectsStep({
   function toggle(name: string) {
     const on = picked.some((p) => sameSubject(p, name));
     if (on) {
-      // Unpicking: Nigi stays still.
+      // Unpicking: a tick, and Nigi stays still.
+      haptic(8);
       onChange(
         picked.filter((p) => !sameSubject(p, name)),
         typed,
@@ -349,6 +386,7 @@ function SubjectsStep({
       return;
     }
     const next = [...picked, name];
+    haptic(8);
     onChange(next, typed);
     setHelper('');
     react(name, next.length);
@@ -369,9 +407,11 @@ function SubjectsStep({
       setHelper("That's 12. Unpick one to add another.");
       return;
     }
-    const label = existing ?? name.slice(0, MAX_SUBJECT_LENGTH);
+    // Cleaned again after the cut, so a cut never leaves a space at the end (the saved list must be trimmed).
+    const label = existing ?? cleanSubject(name.slice(0, MAX_SUBJECT_LENGTH));
     const nextTyped = existing ? typed : [...typed, label];
     const next = [...picked, label];
+    haptic(8);
     onChange(next, nextTyped);
     setText('');
     setHelper('');
@@ -445,19 +485,23 @@ function SubjectsStep({
           </p>
         </div>
       </div>
-      <div className="ob-foot is-sticky">
-        <button className="btn btn-primary" type="button" onClick={onContinue}>
-          Continue
+      <div className="ob-foot is-last">
+        <button ref={startRef} className="btn btn-primary" type="button" onClick={onStart} disabled={saving}>
+          Start learning
         </button>
+        <p className="ob-save-err" role="alert">
+          {error}
+        </p>
       </div>
     </>
   );
 }
 
 export function Onboarding({ onSkip, onSaved, leaving }: { onSkip: () => void; onSaved: () => void; leaving: boolean }) {
+  const { db } = useApp();
   const reduced = useMediaQuery(REDUCED);
-  const [start] = useState(devStart);
-  const [step, setStep] = useState<Step>(start.step);
+  const [first] = useState(startStep);
+  const [step, setStep] = useState<Step>(first);
   /** Which way the step content slides in (12px from the right going forward, from the left on Back). */
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
   /** Re-keys the step content (Nigi and the top bar stay). */
@@ -465,49 +509,57 @@ export function Onboarding({ onSkip, onSaved, leaving }: { onSkip: () => void; o
   const [goal, setGoal] = useState<DailyGoal>(100);
   const [picked, setPicked] = useState<string[]>([]);
   const [typed, setTyped] = useState<string[]>([]);
-  const [nigi, setNigi] = useState<NigiState>(() => entryNigi(start.step, start.question));
-  /** The intro while it plays, and for a moment after, as an inert overlay fading over Goal. */
-  const [intro, setIntro] = useState<{ back: IntroReturn | null; leaving: 'travel' | 'skip' | null; key: number } | null>(() =>
-    start.step === 'intro' ? { back: null, leaving: null, key: 0 } : null,
-  );
+  const [nigi, setNigi] = useState<NigiState>(() => entryNigi(first));
+  /** The story while it plays, and for a moment after, as an inert layer fading over Goal. */
+  const [story, setStory] = useState<{ leaving: 'travel' | 'skip' | null } | null>(() => (first === 'story' ? { leaving: null } : null));
   const [arrival, setArrival] = useState<Arrival | null>(null);
-  /** The step whose content waits 150 ms for the intro to clear (Nigi's travel). */
+  /** The step whose content waits 210 ms for the story to clear (Nigi's travel). */
   const [lateKey, setLateKey] = useState(-1);
-  // D116: once Yes has saved and the page fills, nothing behind the fill can be reached.
-  const [fill, setFill] = useState<{ from: DOMRect | null } | null>(null);
-  /** Yes on the finale is saving: Back and Skip wait (CR-13 m5). */
+  // D116: once Start learning has saved and the page fills, nothing behind the fill can be reached.
+  const [fill, setFill] = useState<{ from: DOMRect | null; pose: Pose } | null>(null);
+  /** Start learning is saving: Back and Skip wait (CR-13 m5). */
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const savingRef = useRef(false);
+  const alive = useRef(true);
   const seq = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
   const animsRef = useRef<Animation[]>([]);
-  const poseTimer = useRef(0);
+  const timers = useRef<number[]>([]);
+  const { engine, view: music } = useMusic(first === 'story' ? 1000 : 0);
 
-  // Each screen starts at the top (a phone keeps the old scroll otherwise).
   useEffect(() => {
-    window.scrollTo(0, 0);
+    alive.current = true;
+    const list = timers.current;
+    return () => {
+      alive.current = false;
+      list.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  // Each step starts at the top (a phone keeps the old scroll otherwise).
+  useEffect(() => {
+    if (rootRef.current) rootRef.current.scrollTop = 0;
   }, [step]);
 
-  // The intro overlay goes once its parts have faded.
-  const introLeaving = intro?.leaving ?? null;
+  // The story goes once it has faded.
+  const storyLeaving = story?.leaving ?? null;
   useEffect(() => {
-    if (!introLeaving) return;
-    const id = window.setTimeout(() => setIntro(null), INTRO_FADE_MS[introLeaving]);
+    if (!storyLeaving) return;
+    const id = window.setTimeout(() => setStory(null), reduced ? 150 : STORY_FADE_MS[storyLeaving]);
     return () => window.clearTimeout(id);
-  }, [introLeaving]);
-
-  useEffect(() => () => window.clearTimeout(poseTimer.current), []);
+  }, [storyLeaving, reduced]);
 
   const api: NigiApi = {
     say: (line) => setNigi((n) => ({ ...n, line })),
-    react: (pose, sparks = false) =>
-      setNigi((n) => ({ ...n, pose: pose ?? n.pose, sparks, move: { name: reduced ? 'none' : 'hop', key: n.move.key + 1 } })),
-    crouch: (on) => setNigi((n) => (n.crouch === on ? n : { ...n, crouch: on })),
-    bubble: (on) => setNigi((n) => (n.bubble === on ? n : { ...n, bubble: on })),
+    react: (pose) => setNigi((n) => ({ ...n, pose: pose ?? n.pose, move: { name: reduced ? 'none' : 'hop', key: n.move.key + 1 } })),
   };
 
   /** Any new input first ends what's still running (D122). */
   function settleAll() {
-    window.clearTimeout(poseTimer.current);
+    timers.current.splice(0).forEach((t) => window.clearTimeout(t));
     for (const a of animsRef.current) a.finish();
     animsRef.current = [];
   }
@@ -515,108 +567,147 @@ export function Onboarding({ onSkip, onSaved, leaving }: { onSkip: () => void; o
   /** To a step: its content enters; Nigi's pose changes only with a nod-hop. */
   function go(next: Step, way: 'fwd' | 'back', pose: Pose, line: string) {
     settleAll();
-    setSaving(false);
     seq.current += 1;
     setStepKey(seq.current);
     setDir(way);
     setStep(next);
-    setNigi((n) => ({
-      ...n,
-      line,
-      bubble: true,
-      crouch: false,
-      sparks: false,
-      pose,
-      move: n.pose !== pose ? { name: reduced ? 'none' : 'hop', key: n.move.key + 1 } : n.move,
-    }));
+    setNigi((n) => ({ ...n, line, pose, move: n.pose !== pose ? { name: reduced ? 'none' : 'hop', key: n.move.key + 1 } : n.move }));
   }
 
-  function toGoalFromIntro(how: 'travel' | 'skip', from: DOMRect | null) {
+  /** From the story to Goal: Nigi travels from the end frame ("I want to learn"), or fades in (Skip intro, Esc). */
+  function toGoal(how: 'travel' | 'skip', from: NigiSpot | null) {
     const travel = how === 'travel' && from !== null && !reduced && canAnimate();
-    setIntro((i) => (i ? { ...i, leaving: travel ? 'travel' : 'skip' } : i));
+    engine.setPaused(false);
+    setStory({ leaving: travel ? 'travel' : 'skip' });
     seq.current += 1;
     setArrival({ kind: travel ? 'travel' : 'fade', from, key: seq.current });
     if (travel) setLateKey(seq.current + 1);
     go('goal', 'fwd', 'calm', GOAL_FIRST);
   }
 
-  function toSubjects(way: 'fwd' | 'back') {
+  function toSubjects() {
     // The line changes in the same bubble at once; 120 ms in, the pose changes to the cheer with a nod-hop.
-    go('subjects', way, nigi.pose, SUBJECTS_FIRST);
-    poseTimer.current = window.setTimeout(() => api.react('cheer'), reduced ? 0 : SUBJECTS_POSE_AT);
+    go('subjects', 'fwd', nigi.pose, SUBJECTS_FIRST);
+    timers.current.push(window.setTimeout(() => api.react('cheer'), reduced ? 0 : SUBJECTS_POSE_AT));
   }
 
-  function backToIntro() {
-    settleAll();
-    const from = boxRef.current?.getBoundingClientRect() ?? null;
-    setArrival(null);
-    setIntro((i) => ({ back: { from }, leaving: null, key: (i?.key ?? 0) + 1 }));
-    setStep('intro');
+  function skip() {
+    engine.leave(FADE.skipOut);
+    onSkip();
   }
 
-  function onFill() {
-    setFill({ from: boxRef.current?.getBoundingClientRect() ?? null });
+  async function start() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await saveOnboarding(db, { goal, subjects: picked });
+    } catch {
+      if (!alive.current) return;
+      setError('Not saved. Try again.');
+      savingRef.current = false;
+      setSaving(false);
+      // The button turns on again in this render; focus goes back to it.
+      window.setTimeout(() => startRef.current?.focus(), 0);
+      return;
+    }
+    // CR-13 m5: onboarding went meanwhile: nothing fills, nothing is scheduled, nothing navigates.
+    if (!alive.current) return;
+    markOnboarded();
+    haptic([12, 80, 20]);
+    engine.leave(reduced ? FADE.fillOutReduced : FADE.fillOut);
+    setFill({ from: boxRef.current?.getBoundingClientRect() ?? null, pose: nigi.pose });
+    timers.current.push(window.setTimeout(onSaved, reduced ? STILL_MS : FILL_MS + CHEER_MS));
   }
 
-  // CR h1: leaving, only the fixed fill is drawn (fading over Today), never the full-height root, so
-  // Today gains no extra height or scrollbar for those 250 ms.
-  if (leaving) return <FinaleFill from={null} reduced={reduced} leaving />;
+  // The first tap or click inside onboarding starts the music (resume() inside this handler, D179). Not the Music
+  // pill (it starts it itself), not a step's Skip (it leaves), and not a radio moved with the arrow keys (a click
+  // with no pointer): bare keys never start it.
+  const onGesture = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement> | ReactMouseEvent<HTMLDivElement>) => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest('[data-no-music], [data-music-btn]')) return;
+      if (e.type === 'click' && e.detail === 0 && t instanceof HTMLInputElement && t.type === 'radio') return;
+      engine.gesture();
+    },
+    [engine],
+  );
+  const onMusic = useCallback(() => engine.toggle(), [engine]);
+  const onPaused = useCallback((p: boolean) => engine.setPaused(p), [engine]);
+
+  // CR h1: leaving after the fill, only the fixed fill is drawn (fading over Today), never the full-height root,
+  // so Today gains no extra height or scrollbar for those 250 ms.
+  if (leaving && fill) return <FinaleFill from={null} reduced={reduced} leaving />;
 
   const filling = fill !== null;
   const stepClass = ['ob-step', `is-${dir}`, stepKey === lateKey ? 'is-late' : ''].filter(Boolean).join(' ');
+  // Kept for good once the questions came from the story (their entrance runs once, and must keep its delay to the
+  // end): after Nigi's travel the top bar waits for the story to clear; with reduced motion everything does.
+  const obClass = ['ob', `is-${step}`, filling ? 'is-filling' : '', arrival ? 'is-after-story' : '', arrival?.kind === 'travel' ? 'is-after-travel' : '']
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="ob-root" data-theme="snow" data-step={step}>
-      {step !== 'intro' && (
-        <div className={`ob is-${step}${filling ? ' is-filling' : ''}${intro?.leaving === 'travel' ? ' is-after-travel' : ''}`} inert={filling || undefined}>
+    <div
+      ref={rootRef}
+      className={leaving ? 'ob-root is-leaving' : 'ob-root'}
+      data-theme="snow"
+      data-step={step}
+      data-music={music.state}
+      onPointerUpCapture={onGesture}
+      onClickCapture={onGesture}
+    >
+      {step !== 'story' && (
+        <div className={obClass} inert={filling || undefined}>
           <TopBar
             step={step}
-            onBack={step === 'goal' ? backToIntro : step === 'subjects' ? () => go('goal', 'back', 'calm', GOAL_FIRST) : () => toSubjects('back')}
-            onSkip={onSkip}
+            onBack={() => go('goal', 'back', 'calm', GOAL_FIRST)}
+            onSkip={skip}
             inert={saving}
+            music={music}
+            onMusic={onMusic}
+            musicSlot={engine.allowed}
           />
-          <Anchor nigi={nigi} arrival={arrival} reduced={reduced} boxRef={boxRef} animsRef={animsRef} />
-          <div className={stepClass} key={stepKey}>
-            {step === 'goal' && <GoalStep goal={goal} onPick={setGoal} onContinue={() => toSubjects('fwd')} reduced={reduced} nigi={api} />}
-            {step === 'subjects' && (
-              <SubjectsStep
-                picked={picked}
-                typed={typed}
-                reduced={reduced}
-                nigi={api}
-                onChange={(p, t) => {
-                  setPicked(p);
-                  setTyped(t);
-                }}
-                onContinue={() => go('hold', 'fwd', 'calm', holdLine(picked))}
-              />
-            )}
-            {step === 'hold' && (
-              <Finale
-                goal={goal}
-                subjects={picked}
-                reduced={reduced}
-                startOnQuestion={start.question}
-                nigi={api}
-                onSaving={setSaving}
-                onFill={onFill}
-                onSaved={onSaved}
-              />
-            )}
+          <div className="ob-comp">
+            <Anchor nigi={nigi} arrival={arrival} reduced={reduced} boxRef={boxRef} animsRef={animsRef} />
+            <div className={stepClass} key={stepKey}>
+              {step === 'goal' && <GoalStep goal={goal} onPick={setGoal} onContinue={toSubjects} reduced={reduced} nigi={api} />}
+              {step === 'subjects' && (
+                <SubjectsStep
+                  picked={picked}
+                  typed={typed}
+                  reduced={reduced}
+                  nigi={api}
+                  saving={saving}
+                  error={error}
+                  startRef={startRef}
+                  onStart={() => void start()}
+                  onChange={(p, t) => {
+                    setPicked(p);
+                    setTyped(t);
+                  }}
+                />
+              )}
+            </div>
           </div>
         </div>
       )}
-      {intro && (
+      {story && (
+        // Re-keyed by reduced motion: a change of that setting starts the story again in the right mode.
         <Intro
-          key={intro.key}
+          key={reduced ? 'still' : 'motion'}
           reduced={reduced}
-          back={intro.back}
-          leaving={intro.leaving}
-          onFinish={(from) => toGoalFromIntro('travel', from)}
-          onSkip={() => toGoalFromIntro('skip', null)}
+          leaving={story.leaving}
+          onSkip={() => toGoal('skip', null)}
+          onLearn={(spot) => toGoal('travel', spot)}
+          music={music}
+          musicSlot={engine.allowed}
+          onMusic={onMusic}
+          onPaused={onPaused}
         />
       )}
-      {fill && <FinaleFill from={fill.from} reduced={reduced} />}
+      {fill && <FinaleFill from={fill.from} pose={fill.pose} reduced={reduced} />}
     </div>
   );
 }

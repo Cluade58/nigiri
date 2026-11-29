@@ -21,9 +21,32 @@ export function minutesLine(dueCount: number): string | null {
   return `${phrase[0].toUpperCase()}${phrase.slice(1)}.`;
 }
 
-/** R-A (D133), Today's Continue: "8 reviewed so far. 12 left, about 4 minutes." */
-export function continueLine(reviewed: number, left: number): string {
-  return `${reviewed} reviewed so far. ${left}${NBSP}left, ${minutesPhrase(left)}.`;
+/**
+ * R-A (D133), Today's Continue, the line under the button. R-H §5.2 (D192): the "N left" is Study's number now, so the
+ * line keeps what's done and the time: "8 reviewed so far. About 4 minutes." When some of the cards left come back
+ * within 90 s but aren't due yet (`waiting`): "1 reviewed so far. Under a minute, with a short wait."
+ */
+export function continueLine(reviewed: number, left: number, waiting = 0): string {
+  return continueParts(reviewed, left, waiting).join(' ');
+}
+
+/**
+ * D196(11): continueLine's two sentences, so Today can keep the second one whole ("Under a minute, with a short wait."):
+ * a line that wraps breaks between them.
+ */
+export function continueParts(reviewed: number, left: number, waiting = 0): readonly [string, string] {
+  const phrase = minutesPhrase(left);
+  return [`${reviewed} reviewed so far.`, `${phrase[0].toUpperCase()}${phrase.slice(1)}${waiting > 0 ? ', with a short wait' : ''}.`];
+}
+
+/**
+ * R-H §5.2 (D192, LS-H1 Q3): Study's one number. While Continue is offered it's the session's "N left", what Review's
+ * header says on arrival (cards back within 90 s included), in Review's word; otherwise the cards due now. A card that
+ * comes back within 90 s is never called due here. Null when there's no number to show. Display only.
+ */
+export function studyCount(dueCount: number, cont: { left: number } | null): { n: number; words: string } | null {
+  if (cont) return { n: cont.left, words: cont.left === 1 ? 'card left' : 'cards left' };
+  return dueCount > 0 ? { n: dueCount, words: dueCount === 1 ? 'card due' : 'cards due' } : null;
 }
 
 export interface WelcomeInput {

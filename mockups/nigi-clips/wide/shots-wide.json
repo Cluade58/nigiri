@@ -1,0 +1,276 @@
+{
+ "style": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly.",
+ "avoid": " Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+ "requests": [
+  {
+   "index": 11,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 5,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat pale snow-white background (#F5F7FC) for the whole shot. Nigi stands calmly in the centre, blinks once, does a small happy hop with soft squash and stretch, then raises its right arm and waves twice at the viewer with a big smile, leaning slightly toward the waving arm. It ends holding the wave pose, smiling at the viewer, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "7f4ec12c-6c6c-4971-b65a-817d721bd2db",
+      "role": "start_image"
+     },
+     {
+      "value": "c018cc12-638d-4bab-87b0-df3218e6f5bf",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 12,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 5,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat pale snow-white background (#F5F7FC) for the whole shot. Nigi stands calmly in the centre, blinks once, does a small happy hop with soft squash and stretch, then raises its right arm and waves twice at the viewer with a big smile, leaning slightly toward the waving arm. It ends holding the wave pose, smiling at the viewer, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "7f4ec12c-6c6c-4971-b65a-817d721bd2db",
+      "role": "start_image"
+     },
+     {
+      "value": "c018cc12-638d-4bab-87b0-df3218e6f5bf",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 21,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 6,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat dark navy background (#17243C) for the whole shot; Nigi keeps its normal bright colours and white sticker border. A flat grey cartoon cloud with a dark outline floats above Nigi and light rain falls steadily as short pale-blue streaks with dark outlines. Two blank white flashcards with a dark outline and no marks drift slowly and smoothly down from the top. Nigi looks up and reaches for one with a small hop, but each card gently fades away into the dark before Nigi can catch it. Nigi slowly slumps down: the body squashes a little, the tuna slice droops, the arms hang down, the eyebrows tilt up, the mouth turns into a small frown and one small blue tear appears. The rain keeps falling. It ends slumped and sad under the cloud, exactly matching the end image, with no cards left. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "adf3ef79-8d5a-44d4-b55c-2aa56f2f769a",
+      "role": "start_image"
+     },
+     {
+      "value": "451dd068-b1cf-4b82-9102-3405405103c5",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 22,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 6,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat dark navy background (#17243C) for the whole shot; Nigi keeps its normal bright colours and white sticker border. A flat grey cartoon cloud with a dark outline floats above Nigi and light rain falls steadily as short pale-blue streaks with dark outlines. Two blank white flashcards with a dark outline and no marks drift slowly and smoothly down from the top. Nigi looks up and reaches for one with a small hop, but each card gently fades away into the dark before Nigi can catch it. Nigi slowly slumps down: the body squashes a little, the tuna slice droops, the arms hang down, the eyebrows tilt up, the mouth turns into a small frown and one small blue tear appears. The rain keeps falling. It ends slumped and sad under the cloud, exactly matching the end image, with no cards left. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "adf3ef79-8d5a-44d4-b55c-2aa56f2f769a",
+      "role": "start_image"
+     },
+     {
+      "value": "451dd068-b1cf-4b82-9102-3405405103c5",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 31,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 5,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat dark navy background (#17243C) for the whole shot; the background never changes or lightens. Nigi starts slumped and sad under the grey cloud in the rain. It sniffs, then perks up: it stretches tall with soft squash and stretch, its eyes go wide and round, its mouth opens in a small 'oh', and it points its right arm straight up. At that moment the rain stops, the cloud puffs away, and a flat yellow cartoon lightbulb with a dark outline, a grey screw base and short dark rays pops into view above and to the right of Nigi's head with a little bounce. The bulb is a flat drawing with no glow. It ends in the surprised pointing pose under the bulb, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "451dd068-b1cf-4b82-9102-3405405103c5",
+      "role": "start_image"
+     },
+     {
+      "value": "0943af67-d375-47f3-8ce7-55ab371f8f83",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 32,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 5,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat dark navy background (#17243C) for the whole shot; the background never changes or lightens. Nigi starts slumped and sad under the grey cloud in the rain. It sniffs, then perks up: it stretches tall with soft squash and stretch, its eyes go wide and round, its mouth opens in a small 'oh', and it points its right arm straight up. At that moment the rain stops, the cloud puffs away, and a flat yellow cartoon lightbulb with a dark outline, a grey screw base and short dark rays pops into view above and to the right of Nigi's head with a little bounce. The bulb is a flat drawing with no glow. It ends in the surprised pointing pose under the bulb, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "451dd068-b1cf-4b82-9102-3405405103c5",
+      "role": "start_image"
+     },
+     {
+      "value": "0943af67-d375-47f3-8ce7-55ab371f8f83",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 41,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 8,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat pale snow-white background (#F5F7FC) for the whole shot. Nigi starts in the surprised pointing pose with the yellow lightbulb above; in the first second the lightbulb gently shrinks away and disappears. Then three blank white flashcards with a dark outline and no marks pop out beside Nigi and glide away upward in wide, smooth, graceful arcs. They come back to Nigi one at a time, each on a longer loop than the one before: the first returns quickly, the second after a longer loop, the third after the longest loop. The cards move smoothly and continuously at an even speed along their arcs, with gentle easing. Each time a card returns, Nigi catches it with a happy little hop and a small yellow four-point sparkle appears. It ends cheering with both arms up and happy closed eyes, with the three cards floating around it, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "41a5a71a-d653-4f91-b4da-07167af10297",
+      "role": "start_image"
+     },
+     {
+      "value": "ec634070-beb8-4653-a8a0-b71a39d12381",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 42,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 8,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat pale snow-white background (#F5F7FC) for the whole shot. Nigi starts in the surprised pointing pose with the yellow lightbulb above; in the first second the lightbulb gently shrinks away and disappears. Then three blank white flashcards with a dark outline and no marks pop out beside Nigi and glide away upward in wide, smooth, graceful arcs. They come back to Nigi one at a time, each on a longer loop than the one before: the first returns quickly, the second after a longer loop, the third after the longest loop. The cards move smoothly and continuously at an even speed along their arcs, with gentle easing. Each time a card returns, Nigi catches it with a happy little hop and a small yellow four-point sparkle appears. It ends cheering with both arms up and happy closed eyes, with the three cards floating around it, exactly matching the end image. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "41a5a71a-d653-4f91-b4da-07167af10297",
+      "role": "start_image"
+     },
+     {
+      "value": "ec634070-beb8-4653-a8a0-b71a39d12381",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 51,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 5,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat pale snow-white background (#F5F7FC) for the whole shot. Nigi starts cheering with the three blank cards floating around it. The cards float down smoothly and land in a neat small stack beside Nigi on the right. Nigi does one more cheerful hop with soft squash and stretch, then lowers its arms and settles into a calm, friendly standing pose, smiling warmly at the viewer, exactly matching the end image. The last second is calm with only a gentle blink. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "ec634070-beb8-4653-a8a0-b71a39d12381",
+      "role": "start_image"
+     },
+     {
+      "value": "4e455dc1-852c-47d2-b89c-b00e03573be4",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  },
+  {
+   "index": 52,
+   "params": {
+    "model": "seedance_2_5",
+    "mode": "omni_reference",
+    "duration": 5,
+    "resolution": "720p",
+    "aspect_ratio": "16:9",
+    "generate_audio": false,
+    "bitrate_mode": "high",
+    "prompt": "Flat 2D vector sticker animation in a wide 16:9 frame, like a cut-out sticker brought to life. One character only: Nigi, a cute tuna nigiri sushi mascot exactly as in the reference images: a rounded cream rice block with tiny round feet and two short arms, a red tuna slice draped on top with two diagonal pink stripes, small dot eyes with a white highlight, pink cheeks, three small tan curved rice marks, a thick constant dark plum-black outline and a thick white die-cut border around the whole character. Simple shapes, constant line weight, flat colours, no shading, no gradients, no texture. Motion is smooth and fluid with even, steady timing: gentle ease-in and ease-out on every move, soft squash and stretch, continuous movement with no sudden jumps, no stutter, no freezing, no speed changes. Camera completely locked: no camera movement, no zoom, no shake. Nigi stays centred horizontally at about 40% of the frame height; the lower third of the frame stays empty background. The character design never changes and matches the reference images exactly. Solid flat pale snow-white background (#F5F7FC) for the whole shot. Nigi starts cheering with the three blank cards floating around it. The cards float down smoothly and land in a neat small stack beside Nigi on the right. Nigi does one more cheerful hop with soft squash and stretch, then lowers its arms and settles into a calm, friendly standing pose, smiling warmly at the viewer, exactly matching the end image. The last second is calm with only a gentle blink. Avoid: text, letters, words, numbers, symbols, logos, writing on cards, subtitles, watermark, 3D, realistic sushi, realistic rice texture, photographic lighting, gradients, glow, bloom, lens flare, blur, vignette, background texture or pattern, extra characters, chopsticks, plates, camera movement, zoom, shake, morphing character design, changing character colours, jerky or choppy motion.",
+    "medias": [
+     {
+      "value": "ec634070-beb8-4653-a8a0-b71a39d12381",
+      "role": "start_image"
+     },
+     {
+      "value": "4e455dc1-852c-47d2-b89c-b00e03573be4",
+      "role": "end_image"
+     },
+     {
+      "value": "08151176-086c-4077-8a30-5ffa35ce7f37",
+      "role": "image_references"
+     }
+    ]
+   }
+  }
+ ]
+}

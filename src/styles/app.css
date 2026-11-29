@@ -731,6 +731,8 @@ a.test-line:active, .row-link:active, .theme:active { background: var(--rule); b
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 /* No lone word on a line (UI-BENTO-1 builder notes): "anytime." was left alone at 320px. */
 .study .lead-note, .study .first-lines, .study .welcome, .study .next-due, .study .empty-note { text-wrap: pretty; }
+/* D196(11): Continue's second sentence stays whole on its line, so a line that wraps breaks between the sentences. */
+.study .lead-note .keep-line { display: inline-block; }
 /* The Restore confirm's question doesn't leave "phone?" alone at 360px. */
 .confirm h2 { text-wrap: balance; }
 
@@ -1011,9 +1013,10 @@ html:has(.done-zone.has-undo) { scroll-padding-bottom: calc(145px + env(safe-are
 .add-zone .format-bar { margin-bottom: 12px; }
 .paste-zone .zone-hint { margin-bottom: 12px; }
 @media (max-width: 47.99em) {
-  /* focus-not-obscured: the zone is about 138px without a line, so focus scrolls clear of it, and of the
-     keyboard under it (--kb-offset is set on the root too). */
-  html:has(.is-form .action-zone.add-zone) { scroll-padding-bottom: calc(190px + var(--kb-offset, 0px)); }
+  /* focus-not-obscured: focus scrolls 12px clear of the zone and of the keyboard under it (--kb-offset is set on the
+     root too). R-H §5.1: --zone-h is the zone's measured height (AddCard.tsx), which grows with the status line and
+     its "Review N cards"; before it's measured, the old 190px. */
+  html:has(.is-form .action-zone.add-zone) { scroll-padding-bottom: calc(var(--zone-h, 178px) + 12px + var(--kb-offset, 0px)); }
 }
 html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(190px + var(--kb-offset, 0px)); }
 /* With the keyboard up, as much room under the screen as the keyboard covers, so the last field can still
@@ -1046,8 +1049,10 @@ html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(190px +
   .is-form .action-zone.add-zone .format-bar { flex: 1 1 auto; align-self: center; margin-bottom: 0; }
   .is-form .action-zone.paste-zone .zone-hint { flex: 1 1 12rem; margin: 0; }
   .is-form .action-zone.add-zone .btn-primary, .is-form .action-zone.paste-zone .btn-primary { min-width: 10rem; margin-left: auto; }
-  /* focus-not-obscured: the zone is about 67px, 100px with a status line; focus scrolls 12px clear of that. */
-  html:has(.is-form .action-zone.add-zone), html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom) + var(--kb-offset, 0px)); }
+  /* focus-not-obscured: the zone is about 67px, 100px with a status line; focus scrolls 12px clear of that. R-H §5.1:
+     Add card's zone is measured (--zone-h, safe area included). */
+  html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom) + var(--kb-offset, 0px)); }
+  html:has(.is-form .action-zone.add-zone) { scroll-padding-bottom: calc(var(--zone-h, calc(100px + env(safe-area-inset-bottom))) + 12px + var(--kb-offset, 0px)); }
 }
 
 /* The format bar: Bold and List on the left, Preview pushed right; the row wraps. */
@@ -1314,3 +1319,37 @@ html:has(.is-form .action-zone.paste-zone) { scroll-padding-bottom: calc(190px +
 .preview-list .rcard-body { overflow: visible; }
 .preview-list .rcard .ink-rule, .preview-list .rcard .answer, .preview-list .rcard .cloze-answer { animation: none; }
 .preview-sheet > .preview-refused { font-size: 17px; color: var(--ink-2); text-wrap: pretty; }
+
+/* ======================================================================
+   R-H (D189-D195; mockups/r-h-plan.md §5): the next step sits inside the result. Existing tokens, type sizes and
+   spacing only; the accent stays on each screen's one filled button and the focus ring.
+   ====================================================================== */
+/* §5.1 Add card: the status line and, once the saved deck has cards due, "Review N cards" beside it (the duplicate
+   line's pattern: the sentence wraps, the link stays beside it, 15/600 ink, underlined). The row is 48px tall only
+   while the link shows; with an empty line it takes no room. Phones: the top of the sticky zone; from 48em: under
+   Save card, where the line was; a phone held sideways: across the top of the zone. The rules above that place the
+   line itself (order, flex, margins) move to the row; the line inside it keeps none of them. */
+.status-row { display: flex; align-items: center; column-gap: 12px; }
+.status-row.has-link { min-height: 48px; }
+.is-form .action-zone .status-row > .status,
+.is-form .action-zone.add-zone .status-row > .status:not(:empty) { flex: 0 1 auto; order: 0; min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.status-row .review-link { flex: none; font-size: 15px; margin: 0; padding: 0 4px; }
+.add-zone .status-row:has(> .status:not(:empty)) { margin-bottom: var(--s2); }
+/* D196(1): the row is last in the zone's DOM (after Save card, so Tab follows the desktop screen); `order` places it.
+   Phones: the zone is a column (as it is from 48em) and the row goes to its top, so Save card stays where it was. */
+@media (max-width: 47.99em) {
+  .is-form .action-zone.add-zone { display: flex; flex-direction: column; }
+  .is-form .action-zone.add-zone .status-row { order: -1; }
+}
+@media (min-width: 48em) {
+  .is-form .action-zone.add-zone .status-row { order: 0; }
+  .is-form .action-zone.add-zone .status-row:has(> .status:not(:empty)) { margin: var(--s2) 0 0; }
+}
+@media (min-width: 48em) and (max-height: 30em) {
+  .is-form .action-zone.add-zone .status-row { order: -1; flex: 1 0 100%; }
+  .is-form .action-zone.add-zone .status-row:has(> .status:not(:empty)) { margin: 0 0 8px; }
+}
+
+/* §5.3 A Stats list's practice round: "Practice, 3 left" over the list's name (15px Secondary), centred in the bar. */
+.session-bar .count.has-sub { display: grid; justify-items: center; line-height: 1.25; }
+.session-bar .count-sub { font-weight: 400; color: var(--ink-2); overflow-wrap: anywhere; }

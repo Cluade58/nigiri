@@ -47,18 +47,55 @@ export const LIST_TITLE: Record<ListGroup, string> = {
   due: 'Due now',
 };
 
+/** The Stats page's Missed last time row (a group of cards, so always "these"). */
 export const MISSED_SUB = 'You chose Again the last time you reviewed these.';
 
-/** The list's meaning line, after "3 cards in AP Bio unit 4." (the stages' are r-d1 §4's legend lines). */
-export function listMeaning(g: ListGroup): string {
-  if (g === 'missed') return MISSED_SUB;
+/**
+ * The list's meaning line, after "3 cards in AP Bio unit 4." (the stages' are r-d1 §4's legend lines). `n` is the
+ * list's length: for one card, Missed says "…you reviewed it." and Set aside "It doesn't come up in reviews."
+ * (D197, UI-CRIT-H2 O1).
+ */
+export function listMeaning(g: ListGroup, n: number): string {
+  if (g === 'missed') return n === 1 ? 'You chose Again the last time you reviewed it.' : MISSED_SUB;
   if (g === 'due') return 'In the order Review shows them.';
-  if (g === 'setAside') return "They don't come up in reviews.";
+  if (g === 'setAside') return n === 1 ? "It doesn't come up in reviews." : "They don't come up in reviews.";
   return LEGEND_LINE[g];
 }
 
 /** "3 cards in AP Bio unit 4." (a deck name that already ends a sentence gets no second full stop). */
 export const listCount = (n: number, deckName: string): string => `${cards(n)} in ${deckName}${/[.!?]$/.test(deckName) ? '' : '.'}`;
+
+// ---------- R-H §5.3 (D193): a list's next step ----------
+
+/** "Practice 9 cards": a Young or Mature list's practice row (its cards that aren't due now). */
+export const practiceRowLabel = (n: number): string => `Practice ${cards(n)}`;
+
+/** The practice row's sub-line: what a round doesn't do. */
+export const practiceSub = (n: number): string => `Earns no XP and doesn't change when ${n === 1 ? 'it comes' : 'they come'} back.`;
+
+/**
+ * "2 of these are due now." / "1 of these is due now." / "All 3 are due now." With `practice` (Young and Mature) and
+ * some but not all of the list due, it says the round leaves them out: "…, so practice leaves them out."
+ * D196(4) (UI-CRIT-H1 3): a list of one that's due: "It's due now."; both of two: "Both are due now." With every card
+ * due there is no practice row, so those never mention it.
+ */
+export function dueLine(due: number, total: number, practice: boolean): string {
+  if (due === total && total === 1) return "It's due now.";
+  if (due === total && total === 2) return 'Both are due now.';
+  const base = due === total ? `All ${total} are due now` : due === 1 ? '1 of these is due now' : `${due} of these are due now`;
+  return `${base}${practice && due < total ? `, so practice leaves ${due === 1 ? 'it' : 'them'} out` : ''}.`;
+}
+
+/**
+ * Missed, Learning, Relearning and New have no practice round (LS-H1: the first three are due within 90 s of their
+ * last answer; New cards start in Review). `n` is the list's length: one card, "It comes back in Review." (D196(4)).
+ * Null for the other lists.
+ */
+export function comeBackLine(g: ListGroup, n: number): string | null {
+  if (g === 'new') return 'New cards start in Review.';
+  if (g !== 'missed' && g !== 'learning' && g !== 'relearning') return null;
+  return n === 1 ? 'It comes back in Review.' : 'These come back in Review.';
+}
 
 /** R13, under the table's caption ("this device's": D49, laptops too). */
 export const TZ_LINE =

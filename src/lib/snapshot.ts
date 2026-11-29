@@ -44,7 +44,11 @@ export async function loadSnapshot(db: NigiriDb, now: Date): Promise<Snapshot> {
   return readSnapshot(db, now);
 }
 
-async function readSnapshot(db: NigiriDb, now: Date): Promise<Snapshot> {
+/**
+ * The read itself, with no repair (loadSnapshot's first step). R-H §5.3: a Stats list's practice round reads through
+ * this, so a round never writes anything, not even a repair.
+ */
+export async function readSnapshot(db: NigiriDb, now: Date): Promise<Snapshot> {
   const since = startOfLocalDayOffset(now, -6);
   const todayStart = startOfLocalDay(now).getTime();
   const { decks, notes, cards, testList, settings, recentReviews, last, firstReviewAt } = await db.transaction(

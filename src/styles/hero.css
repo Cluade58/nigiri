@@ -379,6 +379,10 @@ html:has(.tab-bar) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-i
 /* The last row ends at the tile's own padding, like the other tiles (in a tile only: Done's session rows
    keep the same spacing to the end, UI-CRIT-7 a). */
 .tile .totals-list div:last-child { padding-bottom: 0; min-height: 36px; }
+/* R-H §5.4: "Where your cards are now": the title and its line ("Tap a deck to see its stats.") over the ink line; the
+   rows are the Decks tab's, opening Stats, with no due column (so the name and its words take that room). */
+.tile-head.is-stacked { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; }
+.deck.no-due { grid-template-columns: 6px minmax(0, 1fr) 16px; }
 .totals-list dt { font-size: 17px; }
 .totals-list dd { margin: 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -387,14 +391,21 @@ html:has(.tab-bar) { scroll-padding-bottom: calc(var(--tabs-h) + env(safe-area-i
   /* UI-CRIT-7 b: Progress's and Settings' plain titles sit where Decks' does beside its 48px New deck
      button (20px above a 48px row, the title centred in it), so switching tabs doesn't move the title. */
   .page-head { padding-top: calc(var(--s3) + env(safe-area-inset-top)); min-height: calc(var(--s3) + 48px + env(safe-area-inset-top)); }
+  /* R-H §5.4 (D194): one grid from 48em (it replaces the 64em rails), DOM order = reading order. You and Days studied
+     span the column, so the calendar shows at least as many weeks as on a phone (33 at 1024 and 1440); Since you
+     started keeps its half when there's no Last 7 days; "Where your cards are now" spans the column under them. */
   .progress-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "streak totals" "cal cal" "week week"; gap: 20px;
+    grid-template-areas: "streak streak" "cal cal" "totals week" "decks decks"; gap: 20px;
   }
   .g-streak { grid-area: streak; }
   .g-totals { grid-area: totals; }
   .g-cal { grid-area: cal; }
   .g-week { grid-area: week; }
+  /* D196(12): Since you started and Last 7 days share their row's height (the grid aligns tiles to the top). */
+  .g-totals, .g-week { align-self: stretch; }
+  .g-week { display: grid; }
+  .g-decks { grid-area: decks; }
   .screen.decks-screen { max-width: 45rem; }
 }
 @media (min-width: 64em) {

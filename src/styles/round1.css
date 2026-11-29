@@ -239,14 +239,7 @@
   .colours { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 }
 
-/* C3: Progress from 64em: two rails, You + Days studied, then Since you started + Last 7 days. Below
-   that the rails don't draw a box, so the 48em grid areas still place the tiles. */
-.p-rail { display: contents; }
-@media (min-width: 64em) {
-  .progress-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: none; gap: 20px; }
-  .p-rail { display: grid; gap: 20px; align-content: start; min-width: 0; }
-  .p-rail > * { grid-area: auto; }
-}
+/* C3's 64em rails on Progress are gone (R-H §5.4, D194): hero.css's 48em grid places the tiles at every width. */
 
 /* O3: Save test fills the column like the other forms' main buttons (phones; from 48em every form's
    main button is the same 14rem-minimum button). */

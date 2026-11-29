@@ -12,6 +12,7 @@ import { HowItWorks } from '../screens/HowItWorks';
 import { NewDeck } from '../screens/NewDeck';
 import { PasteList } from '../screens/PasteList';
 import { pasteWaitsElsewhere } from '../lib/pasteDraft';
+import { isPracticeGroup } from '../lib/practice';
 import { Practice } from '../screens/Practice';
 import { Progress } from '../screens/Progress';
 import { Review } from '../screens/Review';
@@ -85,6 +86,20 @@ function PracticeRoute() {
   return <Practice key={deckId} deckId={deckId ?? ''} />;
 }
 
+/**
+ * R-H §5.3 (D193): a Stats list's practice round, #/deck/:id/stats/young/practice (or mature), keeping ?days for the way
+ * back. It sits outside the lazy Stats chunk, so a reload draws the round, never the Stats cover. Any other list has no
+ * round: its address goes back to that list.
+ */
+function ListPracticeRoute() {
+  const { deckId = '', group } = useParams();
+  const [params] = useSearchParams();
+  const raw = params.get('days');
+  const days = raw === '7' || raw === '30' || raw === '90' ? raw : null;
+  if (!isPracticeGroup(group)) return <Navigate to={`/deck/${deckId}/stats/${group ?? ''}${days ? `?days=${days}` : ''}`} replace />;
+  return <Practice key={`${deckId}:${group}`} deckId={deckId} group={group} days={days} />;
+}
+
 /** v3 A1: Edit deck, its own form for each deck. */
 function EditDeckRoute() {
   const { deckId } = useParams();
@@ -107,14 +122,14 @@ async function openApp(): Promise<{ services: AppServices; onboarding: boolean }
   } catch {
     deckCount = 1; // can't tell: show the app, never trap someone in onboarding
   }
-  // v3 A5 (PLAN-17, LS-6): a device with decks is past onboarding, even if its decks predate it. The flag
-  // is set now, so deleting every deck later never brings onboarding back (its Yes would overwrite the goal).
+  // v3 A5 (PLAN-17, LS-6): a device with decks is past onboarding, even if its decks predate it. The flag is set
+  // now, so deleting every deck later never brings onboarding back (its Start learning would overwrite the goal).
   if (counted) markOnboardedIfDecks(deckCount);
   const onboarding = shouldShowOnboarding({ deckCount, onboarded: readOnboarded(), force: forcedByUrl(location.search) });
   return { services, onboarding };
 }
 
-/** The 250 ms fade into Today after the finale (D109). */
+/** The 250 ms fade into Today, after the finale (D109) and after a step's Skip (r-g-plan §1). */
 const LEAVE_MS = 250;
 
 /** Onboarding first (D112), then the app. Inside the router, so it can land on Today. */
@@ -126,10 +141,10 @@ function Gate({ onboarding, children }: { onboarding: boolean; children: ReactNo
     const id = window.setTimeout(() => setGate('app'), LEAVE_MS);
     return () => window.clearTimeout(id);
   }, [gate]);
-  function toToday(leaving: boolean) {
+  function toToday() {
     requestTodayHeadingFocus();
     navigate('/', { replace: true });
-    setGate(leaving ? 'leaving' : 'app');
+    setGate('leaving');
   }
   return (
     <>
@@ -138,10 +153,12 @@ function Gate({ onboarding, children }: { onboarding: boolean; children: ReactNo
         <Onboarding
           leaving={gate === 'leaving'}
           onSkip={() => {
+            // D177: a step's Skip saves nothing but the onboarded flag. Start learning sets the flag itself, after
+            // its one write (onSaved). Both fade into Today.
             markOnboarded();
-            toToday(false);
+            toToday();
           }}
-          onSaved={() => toToday(true)}
+          onSaved={toToday}
         />
       )}
     </>
@@ -216,6 +233,7 @@ export function App() {
               <Route path="/deck/:deckId/edit" element={<EditDeckRoute />} />
               <Route path="/deck/:deckId/test" element={<TestRoute />} />
               <Route path="/deck/:deckId/practice" element={<PracticeRoute />} />
+              <Route path="/deck/:deckId/stats/:group/practice" element={<ListPracticeRoute />} />
               <Route
                 path="/deck/:deckId/stats/*"
                 element={

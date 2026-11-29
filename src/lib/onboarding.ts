@@ -1,12 +1,13 @@
-// Nigi's onboarding (D105-D112): who sees it, what it saves, and the daily goal's reading of XP.
-// The flags live in localStorage on this device only, like the theme: never exported, and Restore
+// Nigi's onboarding (D105-D112, D177): who sees it, what it saves, and the daily goal's reading of XP. Its last
+// step, Start learning, saves the goal and the subjects in one write (D91); a step's Skip saves nothing but the
+// onboarded flag. The flags live in localStorage on this device only, like the theme: never exported, and Restore
 // leaves them alone (D91, D112). The goal only reads today's XP by D73's rules; it adds none (D89).
 import { DAILY_GOALS, getSettings, SETTINGS_ID, type DailyGoal, type NigiriDb } from './db';
 import { isValidSubjectList } from './subjects';
 import { localDayKey } from './time';
 import { XP_PER_CARD, isWritten, xpOfDay, type XpCard, type XpNote, type XpReview } from './xp';
 
-/** Set once onboarding is finished (Yes saved) or skipped. */
+/** Set once onboarding's answers are saved (Start learning), or on a step's Skip (D177). */
 export const ONBOARDED_KEY = 'nigiri-onboarded';
 /** Set once Today has shown Nigi's very first line. */
 export const MET_NIGI_KEY = 'nigiri-met-nigi';
@@ -47,21 +48,24 @@ export function shouldShowOnboarding({ deckCount, onboarded, force }: { deckCoun
 
 /**
  * v3 A5 (PLAN-17, LS-6), at startup: a device that has decks but no flag (its decks predate onboarding)
- * gets the flag now, so deleting every deck later never shows onboarding, whose Yes would overwrite
+ * gets the flag now, so deleting every deck later never shows onboarding, whose Start learning would overwrite
  * the goal and the subjects.
  */
 export function markOnboardedIfDecks(deckCount: number): void {
   if (deckCount > 0 && !readOnboarded()) markOnboarded();
 }
 
-/** ?onboarding=1 before the hash shows onboarding on any device (for QA); it saves only on Yes. */
+/** ?onboarding=1 before the hash shows onboarding on any device (for QA); it saves only on Start learning. */
 export function forcedByUrl(search: string): boolean {
   return new URLSearchParams(search).get('onboarding') === '1';
 }
 
 export const isDailyGoal = (v: unknown): v is DailyGoal => (DAILY_GOALS as readonly unknown[]).includes(v);
 
-/** D91: the goal and the subjects in one write, on Yes. Anything that doesn't check out saves nothing. */
+/**
+ * D91: the goal and the subjects in one write, on Start learning (D177). Anything that doesn't check out saves
+ * nothing. Every other setting is kept as it is (D125(3): on a replay, only these two change).
+ */
 export async function saveOnboarding(db: NigiriDb, input: { goal: DailyGoal | null; subjects: string[] }): Promise<void> {
   if (input.goal !== null && !isDailyGoal(input.goal)) throw new Error('not a daily goal');
   if (!isValidSubjectList(input.subjects)) throw new Error('not a subjects list');
@@ -124,8 +128,8 @@ export interface NigiTodayInput {
 }
 
 /**
- * Nigi's very first line on Today. Straight after onboarding (no decks yet), D115: it confirms the
- * goal ("Goal set: 100 XP a day."), or after Skip with no goal, "Hi, I'm Nigi.". A device that already
+ * Nigi's very first line on Today. Straight after onboarding (no decks yet), D115: it confirms the goal
+ * ("Goal set: 100 XP a day."), or after a step's Skip with no goal, "Hi, I'm Nigi.". A device that already
  * had decks keeps the hello with its invitation.
  */
 function firstLine(decks: number, goal: number | null): string {

@@ -183,7 +183,8 @@ test('J20 RD2-2 to RD2-5: Stats counts equal their lists, Due now is the deck pa
       await expect(page.locator('.card-list li').nth(1).locator('.tags')).toContainText('Blank 1 of 3');
       await expect(page.locator('.card-list li').nth(0).locator('.stage-pill')).toBeVisible();
     }
-    await page.getByRole('link', { name: 'Back' }).click();
+    // exact: R-H's practice row on Young and Mature ends "…when they come back."
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(/#\/deck\/bio\/stats(\?days=7)?$/);
     await expect(page.locator(`a[data-opens="${slug}"]`)).toBeFocused();
   }
@@ -340,7 +341,7 @@ test('J20 RD2-2 to RD2-5: Stats counts equal their lists, Due now is the deck pa
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.card-list li')).toHaveCount(1);
   await expect(page.locator('.deck-screen')).toContainText('1 card in Biology.');
-  await page.getByRole('link', { name: 'Back' }).click();
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
   expect(await countOf(page, 'set-aside')).toBe(1);
   await expect(now).toContainText(/Total\s*,?\s*11/);
 

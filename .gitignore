@@ -27,3 +27,8 @@ desktop.ini
 # Cloudflare: the built app copied for deploy, and Wrangler's local cache
 cf-site/nigiri/
 .wrangler/
+
+# Raw video and music masters (D183): about 125 MB the app never reads.
+# Kept out of git; back them up outside the repo.
+mockups/nigi-clips/**/*.mp4
+mockups/nigi-audio/raw/

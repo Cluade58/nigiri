@@ -1,826 +1,930 @@
-// Nigi's intro story (D96-D100 as changed by D106-D108, D111, D122): five shots, captions as big app
-// text fading in line by line, Skip intro and Next always there (Skip intro is the first focus).
-// D122: no auto-advance. Each shot plays once, then settles (end pose, every caption, its story-bar
-// segment full) and waits. Next, a tap on the frame, Enter, Space or → settles a playing shot at once,
-// and on a settled shot goes on to the next one; Esc is Skip intro. Nothing loops (the rain is bounded).
-// Under each clip the drawn scene runs the same story in code, so a clip that can't play (missing,
-// slow, offline, Save-Data, prefers-reduced-data, ?clips=0) changes nothing but the picture.
-// Reduced motion: no video, no keyframes; each shot is its settled still, changed with a 150 ms fade.
-// Layout (nigi.css): full-bleed on phones, framed on tablets, and from 64em (or a landscape phone) the
-// frame on the left with the captions, Next and Skip intro in a column beside it, on the same grid as
-// the questions, so Nigi in the frame and Nigi on Goal sit in the same place.
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { NigiPose } from '../../components/Nigi';
+// Nigi's intro as one full-screen story that plays by itself (D166-D168, mockups/r-f-plan.md), ending on one
+// question and one button, "I want to learn", which leads into the questions (D177, mockups/r-g-plan.md).
+//
+// One clock per shot: while a clip plays the story follows its currentTime (rate 1); during a lead (lights out
+// or on), a hold, or a drawn shot, the wall clock, which starts on the first frame the browser draws. Captions,
+// the progress bar, lights and the end all read it. Each shot plays its clip when the clip can play through at
+// its turn (the next one preloads once a shot's lead is over); otherwise the same shot is drawn in code
+// (Scene.tsx) with the same captions while the clip is asked to play anyway (a phone may load a clip only once
+// it's played), and the clip joins if it is really playing (data to go on, its time moving) within the shot's
+// first second and its first frame shown is no more than 200 ms behind the story (canJoin, joinTooLate). At a
+// hard cut (2 to 3, 4 to 5) the next clip starts under the last frame of the one before, which goes once the
+// new one shows its first frame (the two frames are the same). A clip that stalls, or stops without being
+// asked to, gives way to the drawing. Pause freezes the clip, the drawing, the captions and the bar; a hidden
+// tab pauses and resumes by itself. Skip intro is the first focus and Esc skips everywhere. Reduced motion: no
+// video, one still per shot with all its lines, held for its reading time plus 1 s, with 150 ms crossfades.
+//
+// Leaving (r-g-plan §3): "I want to learn" hands Nigi to the questions. On the press frame the shot's end is drawn
+// still without its Nigi over the clip (`handoff`), so the anchor's Nigi, drawn opaque exactly where the clip's was,
+// is the only Nigi; the story then fades out (150 ms from 60 ms) under it, before the questions' text comes in
+// (a fade-through, D180). Skip intro and Esc fade it out (150 ms). The Music pill (D179) sits in the top-right
+// corner, after Skip intro, and stays on the end screen while Pause and Skip intro fade; on the press frame the
+// questions' own pill, in the same box above the story, takes over (D180).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { MusicPill } from './MusicPill';
+import type { MusicView } from './music';
+import { haptic, type NigiSpot } from './parts';
+import { LightsArt, Scene } from './Scene';
+import {
+  BUTTON_AFTER_MS,
+  CLIP_S,
+  COMPS,
+  END_BUTTON,
+  END_LINE,
+  FADE_MS,
+  GROUPS,
+  JOIN_BEHIND_MS,
+  LEAD_KIND,
+  LEAD_MS,
+  LINES,
+  SHOT_BG,
+  SHOT_COUNT,
+  buildStillStory,
+  buildStory,
+  canJoin,
+  joinTooLate,
+  placeIn,
+  plain,
+  setFor,
+  snapshot,
+  snapshotKey,
+  type SetName,
+  type Snapshot,
+  type Story,
+} from './story';
+
+/** A clip that becomes ready this soon after its shot's clip starts joins in; later, the shot stays drawn. */
+const JOIN_MS = 1000;
+/** A clip that stalls this long mid-shot gives way to the drawing from that moment. */
+const STALL_MS = 1000;
+/** The lights layer fades out into the next shot's first frame (r-f-plan §7). */
+const LIGHTS_OUT_AT = { out: 650, on: 600 } as const;
+
+interface Options {
+  clips: boolean;
+  set: SetName | null;
+  start: number | null;
+  end: boolean;
+}
 
 /**
- * The clips' playback speed (D113: back to 1.0x; the take2 shots are already 5 s shorter). Caption
- * times, shot lengths and the drawn fallback's moves are written in clip seconds and scale from this.
+ * The clips are left out for ?clips=0, Save-Data, prefers-reduced-data and offline: the story is drawn.
+ * ?set=tall|wide picks the set, ?t=<s> starts at a story time and ?end=1 on the question (QA, the e2e).
  */
-export const PLAYBACK_RATE = 1;
-/** A time in clip seconds, as wall-clock milliseconds at PLAYBACK_RATE. */
-const wall = (s: number) => Math.round((s * 1000) / PLAYBACK_RATE);
-/** D113: a shot's last caption stays at least this long; past the clip's end its last frame holds. */
-export const LAST_CAPTION_MIN_MS = 1600;
-
-interface Cap {
-  at: number;
-  text: string;
-}
-interface Shot {
-  bg: 'snow' | 'ink';
-  /** Seconds of clip (take2: 4.04, 6.04, 5.04, 6.04, 4.04 s as probed). */
-  dur: number;
-  /** A code transition before the clip starts: lights out (800 ms) or lights on (600 ms). */
-  lead: number;
-  caps: Cap[];
-}
-
-// D108's lines, exactly. **x** is the bold word, drawn in Cobalt on Snow. Times follow take2's beats
-// (D113): shot 2's second line as the last card fades, shot 3's line as Nigi perks up just before the
-// bulb pops (3.2 s), shot 4's second line as the first card comes back.
-export const SHOTS: Shot[] = [
-  { bg: 'snow', dur: 4, lead: 0, caps: [{ at: 0.4, text: 'Have you ever felt like you forget **everything**?' }] },
-  {
-    bg: 'ink',
-    dur: 6,
-    lead: 800,
-    caps: [
-      { at: 0.4, text: 'You study all night for the test…' },
-      { at: 3.2, text: "…and a week later, it's gone." },
-    ],
-  },
-  { bg: 'ink', dur: 5, lead: 0, caps: [{ at: 2.0, text: "Wait. What if you didn't have to forget?" }] },
-  {
-    bg: 'snow',
-    dur: 6,
-    lead: 600,
-    caps: [
-      { at: 0.3, text: "It's called **spaced repetition**." },
-      { at: 2.5, text: "Each card comes back right before you'd forget it." },
-    ],
-  },
-  {
-    bg: 'snow',
-    dur: 4,
-    lead: 0,
-    caps: [
-      { at: 0.3, text: 'Short gaps at first. Longer ones once it sticks.' },
-      { at: 2.0, text: "Let's set you up." },
-    ],
-  },
-];
-
-const plain = (t: string) => t.replace(/\*\*/g, '');
-/** D122's bounded rain: shot 2 rains 7 cycles of 700 ms from its 800 ms lead (gone by 6.39 s); shot 3 rains 5, cut off at the bulb pop. */
-const RAIN_CYCLES: Record<number, number> = { 1: 7, 2: 5 };
-const capTime = (shot: number, i: number) => SHOTS[shot].lead + wall(SHOTS[shot].caps[i].at);
-/** The shot's wall length: its lead and clip, held longer if the last caption needs it (D113). */
-export const shotLength = (shot: number) => {
-  const sh = SHOTS[shot];
-  return Math.max(sh.lead + wall(sh.dur), capTime(shot, sh.caps.length - 1) + LAST_CAPTION_MIN_MS);
-};
-/** The whole intro at PLAYBACK_RATE, in ms, if nobody taps (the onboarding hand-off comes after). */
-export const introLength = () => SHOTS.reduce((sum, _, i) => sum + shotLength(i), 0);
-/** The last caption due at `ms` into the shot (-1 before the first). */
-function capAt(shot: number, ms: number): number {
-  let c = -1;
-  SHOTS[shot].caps.forEach((_, i) => {
-    if (capTime(shot, i) <= ms) c = i;
-  });
-  return c;
-}
-
-/** The clips are left out for Save-Data, prefers-reduced-data, offline, and ?clips=0 (QA, the e2e). */
-function clipsAllowed(): boolean {
-  if (new URLSearchParams(location.search).get('clips') === '0') return false;
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (conn?.saveData) return false;
-  if (window.matchMedia?.('(prefers-reduced-data: reduce)').matches) return false;
-  if (navigator.onLine === false) return false;
-  return true;
-}
-
-const clipUrl = (shot: number) => `${import.meta.env.BASE_URL}nigi/shot-${shot + 1}.mp4`;
-
-/** Dev only (screenshots): ?shot=2&cap=2 starts at shot 2's second caption. */
-function devStart(): { shot: number; seek: number } {
-  if (!import.meta.env.DEV) return { shot: 0, seek: 0 };
+function readOptions(): Options {
   const q = new URLSearchParams(location.search);
-  const n = Math.min(5, Math.max(1, Number(q.get('shot')) || 1)) - 1;
-  const c = Number(q.get('cap')) || 0;
-  if (!q.get('shot')) return { shot: 0, seek: 0 };
-  const i = Math.min(SHOTS[n].caps.length, Math.max(1, c)) - 1;
-  return { shot: n, seek: c ? capTime(n, i) : 0 };
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  const clips =
+    q.get('clips') !== '0' && !conn?.saveData && !window.matchMedia?.('(prefers-reduced-data: reduce)').matches && navigator.onLine !== false;
+  const set = q.get('set');
+  const t = Number(q.get('t'));
+  return { clips, set: set === 'wide' || set === 'tall' ? set : null, start: Number.isFinite(t) && t > 0 ? t * 1000 : null, end: q.get('end') === '1' };
 }
 
-interface State {
+const clipUrl = (key: string) => {
+  const [set, shot] = key.split(':');
+  return `${import.meta.env.BASE_URL}nigi/${set}/shot-${Number(shot) + 1}.mp4`;
+};
+const clipKey = (set: SetName, shot: number) => `${set}:${shot}`;
+
+/** What a shot is showing. */
+interface Run {
   shot: number;
-  /** The last caption showing (-1 before the first). Captions accumulate within a shot. */
-  cap: number;
-  /** Where the shot's clock starts, in ms (shotLength when the shot was settled at once). */
+  set: SetName;
+  source: 'clip' | 'drawn';
+  /** ms into the shot when its drawing was started (a drawn scene starts there). */
   seek: number;
-  /** Bumped when the scene must redraw from `seek` (a new shot, or a shot settled at once). */
+  /** Re-keys the drawing when it must start again from `seek`. */
   run: number;
-  /** Played through (or settled at once): end pose, every caption, the segment full; nothing runs. */
-  settled: boolean;
-}
-type Action =
-  | { type: 'go'; shot: number; still: boolean }
-  | { type: 'cap'; cap: number }
-  /** The shot reached its length on its own: nothing is redrawn. */
-  | { type: 'settled' }
-  /** A tap mid-shot: the drawn end state at --seek: shotLength, and the remaining lines fade in. */
-  | { type: 'settle-now' };
-
-const lastCap = (shot: number) => SHOTS[shot].caps.length - 1;
-
-function reduce(s: State, a: Action): State {
-  switch (a.type) {
-    case 'cap':
-      return a.cap > s.cap ? { ...s, cap: a.cap } : s;
-    case 'settled':
-      return { ...s, cap: lastCap(s.shot), settled: true };
-    case 'settle-now':
-      return { ...s, seek: shotLength(s.shot), cap: lastCap(s.shot), settled: true, run: s.run + 1 };
-    case 'go':
-      return a.still
-        ? { shot: a.shot, seek: shotLength(a.shot), cap: lastCap(a.shot), settled: true, run: s.run + 1 }
-        : { shot: a.shot, seek: 0, cap: capAt(a.shot, 0), settled: false, run: s.run + 1 };
-  }
+  /** Its clip has shown a frame of its own. */
+  presented: boolean;
+  /** A clip is about to take over from the drawing (fading in). */
+  joining: boolean;
+  /** Its clip took over from the drawing mid-shot (it fades in over it). */
+  joined: boolean;
 }
 
-// ---------- Captions ----------
-
-/**
- * One line, fading in whole (520 ms ease-out, nigi.css `.ob-line.is-in`) once it's due. A line not yet
- * due keeps its space (hidden), so nothing shifts when the next one fades in. Split into words only so
- * the bold words can be Cobalt. Visual only: the live region has the lines.
- */
-function Line({ text, shown }: { text: string; shown: boolean }) {
-  // Words with the space before them; punctuation right after a bold word stays attached ("everything?").
-  const words: { w: string; b: boolean; gap: boolean }[] = [];
-  let gap = false;
-  text.split(/(\*\*[^*]+\*\*)/).forEach((part) => {
-    const b = part.startsWith('**');
-    for (const piece of (b ? part.slice(2, -2) : part).split(/(\s+)/)) {
-      if (!piece) continue;
-      if (/^\s+$/.test(piece)) gap = true;
-      else {
-        words.push({ w: piece, b, gap: gap && words.length > 0 });
-        gap = false;
-      }
-    }
-  });
-  const out: ReactNode[] = [];
-  words.forEach((x, i) => {
-    if (x.gap) out.push(' ');
-    out.push(
-      <span key={i} className={x.b ? 'ob-w is-b' : 'ob-w'}>
-        {x.w}
-      </span>,
-    );
-  });
-  return <p className={shown ? 'ob-line is-in' : 'ob-line'}>{out}</p>;
-}
-
-// ---------- The drawn scenes (1080x1920, the clip's frame) ----------
-
-const W = 1080;
-const H = 1920;
-const NB = 620;
-const NX = (W - NB) / 2;
-const NY = H * 0.4 - NB * 0.62;
-
-/**
- * Where the drawn Nigi sits on screen, from the scene's box: the scene is 1080x1920 drawn with
- * `xMidYMid slice`, and Nigi is the 620-unit square at (NX, NY). Used for Nigi's travel to and from
- * the questions' anchor (D122): 57.4% of the frame's width, its top at 20% of the height.
- */
-export function poseRectIn(box: DOMRect): DOMRect {
-  const k = Math.max(box.width / W, box.height / H);
-  const ox = box.left + (box.width - W * k) / 2;
-  const oy = box.top + (box.height - H * k) / 2;
-  return new DOMRect(ox + NX * k, oy + NY * k, NB * k, NB * k);
-}
-const t = (ms: number) => ({ '--at': `${ms}ms` }) as CSSProperties;
-/** A move at `sec` clip seconds into the shot, after its lead: scales with PLAYBACK_RATE like the captions. */
-const at = (shot: number, sec: number) => t(SHOTS[shot].lead + wall(sec));
-
-function Pose({ pose, className, style }: { pose: string; className?: string; style?: CSSProperties }) {
-  return (
-    <g className={className} style={style}>
-      <svg x={NX} y={NY} width={NB} height={NB} viewBox="0 0 64 64">
-        <use href={`#ng-a-${pose}`} />
-      </svg>
-    </g>
-  );
-}
-
-interface CardAt {
+interface Lights {
+  /** The shot whose lead it is. */
+  shot: number;
+  /** Mounted ahead, during the shot before, hidden and still, so the lead's first frame only starts it. */
+  armed: boolean;
+  kind: 'out' | 'on';
+  /** The outgoing shot's set: the art sits on that shot's last frame. */
+  set: SetName;
+  /** The outgoing shot played as a clip: the art sits on the clip's own last-frame Nigi. */
+  clip: boolean;
+  /** The disk's middle and diameter, in px of the story's box. */
   x: number;
   y: number;
-  w: number;
-  r: number;
-}
-const S4_CARDS: CardAt[] = [
-  { x: 175, y: 330, w: 160, r: -16 },
-  { x: 745, y: 300, w: 160, r: 14 },
-  { x: 460, y: 160, w: 160, r: -4 },
-];
-const S5_CARDS: CardAt[] = [
-  { x: 745, y: 905, w: 150, r: -3 },
-  { x: 750, y: 887, w: 150, r: 2 },
-  { x: 755, y: 869, w: 150, r: 6 },
-];
-
-function Card({ c, className, style }: { c: CardAt; className?: string; style?: CSSProperties }) {
-  const h = (c.w * 24) / 34;
-  return (
-    <g className={className} style={style}>
-      <g transform={`rotate(${c.r} ${c.x + c.w / 2} ${c.y + h / 2})`}>
-        <use href="#ng-card-plain" x={c.x} y={c.y} width={c.w} height={h} />
-      </g>
-    </g>
-  );
+  d: number;
+  /** ms into the lead when the layer was drawn. */
+  seek: number;
 }
 
-const Bulb = ({ className, style }: { className?: string; style?: CSSProperties }) => (
-  <g className={className} style={style}>
-    <use href="#ng-bulb" x={W / 2 + 30} y={NY - 70} width={270} height={304} />
-  </g>
-);
+interface View {
+  cur: Run;
+  /** The outgoing shot, kept under a fading-in lights layer, a crossfading still, or a clip about to show. */
+  prev: Run | null;
+  sets: SetName[];
+  /** The clips in the page: this shot's, the next one's, and an outgoing one still showing. */
+  loads: string[];
+  lights: Lights | null;
+}
 
-// Where the cloud's puffs fly when it bursts at the bulb pop (D113), from the cloud's middle.
-const PUFFS = [
-  { dx: -250, dy: 10, r: 46 },
-  { dx: 230, dy: -20, r: 40 },
-  { dx: -130, dy: -80, r: 34 },
-  { dx: 120, dy: -90, r: 38 },
-  { dx: 270, dy: 110, r: 30 },
-  { dx: -280, dy: 130, r: 28 },
-];
+interface Engine {
+  story: Story;
+  view: View;
+  /** The wall clock: story time t0 at performance.now() w0. */
+  t0: number;
+  w0: number;
+  last: number;
+  running: boolean;
+  /** While set, the story follows this clip's currentTime from clipStart. */
+  video: HTMLVideoElement | null;
+  clipStart: number;
+  /** This shot's clip has been started (or joined). */
+  started: boolean;
+  waitSince: number;
+  joinUntil: number;
+  /** A clip asked to play: it shows once its time moves past `from` (or its first frame is presented). */
+  pending: { run: number; video: HTMLVideoElement; from: number } | null;
+  /**
+   * A drawn shot's clip asked to play out of sight (it wasn't ready at its turn): `framed` once it has shown a
+   * frame; it may join once it is really playing too (canJoin).
+   */
+  kick: { run: number; video: HTMLVideoElement; from: number; framed: boolean } | null;
+  /** The wall clock starts again on the next frame drawn (the first one, and after a pause). */
+  fresh: boolean;
+  key: string;
+  raf: number;
+  runs: number;
+  clips: boolean;
+  forced: SetName | null;
+  failed: Set<string>;
+}
+
+/** The clips in the page: this shot's, and the next one's unless this shot's lead is still running. */
+function loadKeys(sets: readonly SetName[], shot: number, extra: string[] = [], next = true): string[] {
+  const keys = [...extra, clipKey(sets[shot], shot)];
+  if (next && shot + 1 < SHOT_COUNT) keys.push(clipKey(sets[shot + 1], shot + 1));
+  return [...new Set(keys)];
+}
+
+/** The lights layer for shot `i`'s lead, sitting on the outgoing shot (set `set`) in the story's box `r`. */
+function lightsFor(i: number, set: SetName, r: DOMRect, seek: number, armed: boolean, clip = false): Lights | null {
+  const kind = LEAD_KIND[i];
+  if (!kind) return null;
+  const box = boxIn(r, set);
+  const [fx, fy] = kind === 'out' ? COMPS[set].lightsOut : COMPS[set].lightsOn;
+  const x = box.left - r.left + fx * box.width;
+  const y = fy * r.height;
+  const d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+  return { shot: i, armed, kind, set, clip, x, y, d, seek };
+}
+
+function opening(reduced: boolean, o: Options) {
+  const set = o.set ?? setFor(window.innerWidth, window.innerHeight);
+  const sets = Array.from({ length: SHOT_COUNT }, () => set);
+  const story = reduced ? buildStillStory(sets) : buildStory(sets);
+  const last = story.endAt + (story.still ? 0 : BUTTON_AFTER_MS);
+  const t = o.end ? last : Math.min(o.start ?? 0, last);
+  const snap = snapshot(story, t);
+  const shotT = story.shots[snap.shot];
+  const cur: Run = { shot: snap.shot, set, source: 'drawn', seek: t - shotT.start, run: 0, presented: false, joining: false, joined: false };
+  const clips = o.clips && !reduced;
+  // The root covers the window. In a lead (?t=), its lights; otherwise the next lead's, mounted ahead.
+  const r = new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  const lights = reduced
+    ? null
+    : snap.lights
+      ? lightsFor(snap.shot, set, r, t - shotT.start, false)
+      : snap.shot + 1 < SHOT_COUNT
+        ? lightsFor(snap.shot + 1, set, r, 0, true)
+        : null;
+  const view: View = { cur, prev: null, sets, loads: clips ? loadKeys(sets, snap.shot, [], t >= shotT.clipStart) : [], lights };
+  return { story, t, snap, view, clips };
+}
+
+/** The story's box for a set: as tall as the window, centred (r-f-plan §1). */
+function boxIn(r: DOMRect, set: SetName) {
+  const width = r.height * (set === 'wide' ? 16 / 9 : 9 / 16);
+  return { left: r.left + (r.width - width) / 2, top: r.top, width, height: r.height };
+}
 
 /**
- * D122: the rain is bounded. Each drop falls `cycles` times from `rainAt` (ms into the shot) and ends
- * transparent, so a settled shot shows the cloud with no drops, and nothing runs forever.
+ * One caption line, fading in whole when it's due; it keeps its space until then. Bold words in Cobalt. A line in
+ * sentence blocks (5a) is one block per sentence, stacked like a group's lines and fading in together.
  */
-function Cloud({
-  rain,
-  rainAt = 0,
-  cycles = 0,
-  burstAt,
-  className,
-  style,
-}: {
-  rain: boolean;
-  rainAt?: number;
-  cycles?: number;
-  burstAt?: number;
-  className?: string;
-  style?: CSSProperties;
-}) {
-  const drops = [400, 450, 505, 560, 615, 665, 430, 590];
-  const burst = burstAt !== undefined;
+function Line({ text, shown }: { text: string; shown: boolean }) {
   return (
-    <g className={className} style={style}>
-      <g className={burst ? 'ob-a ob-cloud-burst' : undefined} style={burst ? t(burstAt) : undefined}>
-        <use href="#ng-cloud" x={350} y={120} width={380} height={225} />
-      </g>
-      {burst &&
-        PUFFS.map((p, i) => (
-          <g key={i} className="ob-a ob-puff" style={{ '--at': `${burstAt + 40 * i}ms`, '--dx': `${p.dx}px`, '--dy': `${p.dy}px` } as CSSProperties}>
-            <circle cx={540} cy={230} r={p.r} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={14} />
-            <circle cx={540} cy={230} r={p.r} fill="#D5D9E2" stroke="#2B2530" strokeWidth={6} />
-          </g>
-        ))}
-      {rain && (
-        <g className={burst ? 'ob-a ob-rain-stop' : undefined} style={burst ? t(burstAt) : undefined}>
-          {drops.map((x, i) => (
-            <g key={i} className="ob-drop" style={{ '--d': `${(i * 137) % 700}ms`, '--at': `${rainAt}ms`, '--n': cycles } as CSSProperties}>
-              <use href="#ng-drop" x={x} y={300 + (i % 3) * 18} width={36} height={54} />
-            </g>
-          ))}
-        </g>
-      )}
-    </g>
+    <>
+      {text.split('\n').map((block, b) => {
+        const out: ReactNode[] = [];
+        block.split(/(\*\*[^*]+\*\*)/).forEach((part, i) => {
+          if (!part) return;
+          if (part.startsWith('**')) out.push(<b key={i} className="ob-w">{part.slice(2, -2)}</b>);
+          else out.push(part);
+        });
+        return (
+          <p key={b} className={shown ? 'ob-line is-in' : 'ob-line'}>
+            {out}
+          </p>
+        );
+      })}
+    </>
   );
 }
 
-function SceneSvg({ children }: { children: ReactNode }) {
+function PauseIcon() {
   return (
-    <svg className="ob-scene-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      {children}
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <rect x="4.5" y="3.5" width="3.6" height="13" rx="1.2" />
+      <rect x="11.9" y="3.5" width="3.6" height="13" rx="1.2" />
+    </svg>
+  );
+}
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M6 3.9v12.2a1 1 0 0 0 1.5.86l10-6.1a1 1 0 0 0 0-1.72l-10-6.1A1 1 0 0 0 6 3.9Z" />
     </svg>
   );
 }
 
-/**
- * A shot's drawn scene, timed to take2's beats in clip seconds (`at`). `still` is reduced motion's
- * end frame: no keyframes. Past the clip's end every move holds its end pose (fill-mode both).
- */
-function Scene({ shot, still }: { shot: number; still: boolean }) {
-  if (shot === 0) {
-    // Hello (--t-greet, 900 ms, once): a nod-hop from 1.2 s, the pose switches to wave as it lands
-    // (360 ms later), then a 540 ms wave with two swings.
-    return still ? (
-      <SceneSvg>
-        <Pose pose="wave" />
-      </SceneSvg>
-    ) : (
-      <SceneSvg>
-        <g className="ob-a ob-hop" style={at(0, 1.2)}>
-          <Pose pose="calm" className="ob-a ob-off" style={at(0, 1.56)} />
-          <Pose pose="wave" className="ob-a ob-on ob-wave" style={at(0, 1.56)} />
-        </g>
-      </SceneSvg>
-    );
-  }
-  if (shot === 1) {
-    // Forgetting: the rain cloud is there from the start, two cards fall away, Nigi turns sad.
-    return (
-      <>
-        <SceneSvg>
-          {still ? (
-            <>
-              <Cloud rain />
-              <Pose pose="sad" />
-            </>
-          ) : (
-            <>
-              <Card c={{ x: 180, y: -60, w: 170, r: -14 }} className="ob-a ob-fall" style={at(1, 0.3)} />
-              <Card c={{ x: 730, y: -120, w: 160, r: 12 }} className="ob-a ob-fall" style={at(1, 0.9)} />
-              <Cloud rain rainAt={SHOTS[1].lead} cycles={RAIN_CYCLES[1]} className="ob-a ob-cloud-in" style={at(1, 0)} />
-              <Pose pose="lookup" className="ob-a ob-off" style={at(1, 3.2)} />
-              <g className="ob-a ob-on" style={at(1, 3.2)}>
-                <Pose pose="sad" className="ob-a ob-sigh" style={at(1, 3.6)} />
-              </g>
-            </>
-          )}
-        </SceneSvg>
-        {!still && (
-          <div className="ob-lights-out" aria-hidden="true">
-            <SceneSvg>
-              <Pose pose="wave" />
-            </SceneSvg>
-          </div>
-        )}
-      </>
-    );
-  }
-  if (shot === 2) {
-    // Discovery: still raining; Nigi looks up (2.2 s), then the bulb pops, the cloud bursts into puffs
-    // and the rain stops (3.2 s), as in take2.
-    const pop = SHOTS[2].lead + wall(3.2);
-    return still ? (
-      <SceneSvg>
-        <Bulb />
-        <Pose pose="idea" />
-      </SceneSvg>
-    ) : (
-      <SceneSvg>
-        <Cloud rain cycles={RAIN_CYCLES[2]} burstAt={pop} />
-        <Bulb className="ob-a ob-pop" style={t(pop)} />
-        <Pose pose="sad" className="ob-a ob-off" style={at(2, 2.2)} />
-        <g className="ob-a ob-on" style={at(2, 2.2)}>
-          <Pose pose="lookup" className="ob-a ob-off" style={t(pop)} />
-        </g>
-        <g className="ob-a ob-on" style={t(pop)}>
-          <Pose pose="idea" className="ob-a ob-perk" style={t(pop)} />
-        </g>
-      </SceneSvg>
-    );
-  }
-  if (shot === 3) {
-    // Each card flies out from Nigi and comes back, each gap longer than the last (widening gaps):
-    // back at about 2.5, 3.6 and 4.6 s, then Nigi cheers with the three cards beside it.
-    const flights = [
-      { at: 0.8, len: 1.7 },
-      { at: 1.2, len: 2.4 },
-      { at: 1.6, len: 3.0 },
-    ];
-    return (
-      <>
-        <div className="ob-lights-under" aria-hidden="true">
-          <SceneSvg>
-            <Bulb />
-            <Pose pose="idea" />
-          </SceneSvg>
-        </div>
-        <div className={still ? 'ob-layer' : 'ob-layer ob-lights-on'}>
-          <SceneSvg>
-            {still ? (
-              <>
-                {S4_CARDS.map((c, i) => (
-                  <Card key={i} c={c} />
-                ))}
-                <Pose pose="cheer" />
-              </>
-            ) : (
-              <>
-                <Bulb className="ob-a ob-fade-out" style={at(3, 0.1)} />
-                {S4_CARDS.map((c, i) => {
-                  const h = (c.w * 24) / 34;
-                  const dx = 540 - (c.x + c.w / 2);
-                  const dy = 720 - (c.y + h / 2);
-                  const f = flights[i];
-                  return (
-                    <Card
-                      key={i}
-                      c={c}
-                      className="ob-a ob-fly"
-                      style={{ ...at(3, f.at), '--len': `${wall(f.len)}ms`, '--dx': `${dx}px`, '--dy': `${dy}px`, '--ox': `${-dx * 0.6}px`, '--oy': `${-dy * 0.6 - 120}px` } as CSSProperties}
-                    />
-                  );
-                })}
-                <Pose pose="idea" className="ob-a ob-off" style={at(3, 0.7)} />
-                <g className="ob-a ob-on" style={at(3, 0.7)}>
-                  <Pose pose="calm" className="ob-a ob-off" style={at(3, 5.0)} />
-                  <g className="ob-a ob-hop" style={at(3, 2.4)}>
-                    <g className="ob-a ob-hop2" style={at(3, 3.5)}>
-                      <g className="ob-a ob-hop3" style={at(3, 4.5)}>
-                        <Pose pose="cheer" className="ob-a ob-on" style={at(3, 5.0)} />
-                      </g>
-                    </g>
-                  </g>
-                </g>
-              </>
-            )}
-          </SceneSvg>
-        </div>
-      </>
-    );
-  }
-  // Shot 5: Nigi cheers, the three cards stack beside it, then Nigi settles calm and looks at you.
-  // Nigi is one group (.ob-nigi-g), so it can hide while the same drawing travels to Goal and back.
-  return still ? (
-    <SceneSvg>
-      {S5_CARDS.map((c, i) => (
-        <Card key={i} c={c} />
-      ))}
-      <g className="ob-nigi-g">
-        <Pose pose="calm" />
-      </g>
-    </SceneSvg>
-  ) : (
-    <SceneSvg>
-      {S5_CARDS.map((c, i) => {
-        const from = S4_CARDS[i];
-        return (
-          <Card
-            key={i}
-            c={c}
-            className="ob-a ob-stack"
-            style={{ ...at(4, 0.9 + i * 0.15), '--dx': `${from.x - c.x}px`, '--dy': `${from.y - c.y}px` } as CSSProperties}
-          />
-        );
-      })}
-      <g className="ob-nigi-g">
-        <g className="ob-a ob-cheer" style={at(4, 0.1)}>
-          <Pose pose="cheer" className="ob-a ob-off" style={at(4, 2.6)} />
-        </g>
-        <Pose pose="calm" className="ob-a ob-on" style={at(4, 2.6)} />
-      </g>
-    </SceneSvg>
-  );
-}
-
-// ---------- The clips ----------
-
-/**
- * One <video> per shot, loaded one ahead: shot 1 when the intro opens, each next shot when the one
- * before starts. Hidden until `playing`, so the drawn scene underneath is the poster (no black flash).
- * It plays once and holds its last frame; a shot settled at once (or opened settled) shows the drawn
- * end state instead of a paused frame.
- */
-function Clip({ shot, run, seek }: { shot: number; run: number | null; seek: number }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [on, setOn] = useState(false);
-  const ready = useRef(false);
-  const failed = useRef(false);
-  const past = seek >= SHOTS[shot].lead + wall(SHOTS[shot].dur) - 50;
-
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    v.muted = true;
-    v.defaultMuted = true;
-    v.defaultPlaybackRate = PLAYBACK_RATE;
-    v.playbackRate = PLAYBACK_RATE;
-  }, []);
-
-  // Its turn: plays only if it can play through now (or within the first second, while the drawn
-  // scene runs underneath); otherwise this shot stays drawn. The next shot tries again.
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || run === null || failed.current) return;
-    if (past) {
-      v.pause();
-      return;
-    }
-    let joined = false;
-    let timer = 0;
-    let late: (() => void) | null = null;
-    const origin = performance.now() - seek;
-    const play = () => {
-      if (joined || failed.current) return;
-      joined = true;
-      const into = ((performance.now() - origin - SHOTS[shot].lead) / 1000) * PLAYBACK_RATE;
-      // Past the clip's end (the last caption's hold): play() would restart it, so the scene stays drawn.
-      if (Number.isFinite(v.duration) && into >= v.duration - 0.05) return;
-      try {
-        v.playbackRate = PLAYBACK_RATE;
-        v.currentTime = Math.max(0, into);
-      } catch {
-        // seeking can throw before metadata; the scene underneath carries on
-      }
-      v.play().catch(() => {
-        failed.current = true;
-        setOn(false);
-      });
-    };
-    const begin = () => {
-      if (ready.current || v.readyState >= 4) play();
-      else {
-        const onLate = () => {
-          if (performance.now() - origin - SHOTS[shot].lead < 1000) play();
-        };
-        late = onLate;
-        v.addEventListener('canplaythrough', onLate, { once: true });
-        timer = window.setTimeout(() => v.removeEventListener('canplaythrough', onLate), 1000);
-      }
-    };
-    const t0 = window.setTimeout(begin, Math.max(0, SHOTS[shot].lead - seek));
-    return () => {
-      window.clearTimeout(t0);
-      window.clearTimeout(timer);
-      // CR m4: a listener still waiting for canplaythrough must not play this shot after it's gone.
-      if (late) v.removeEventListener('canplaythrough', late);
-      v.pause();
-    };
-  }, [run, seek, shot, past]);
-
-  return (
-    <video
-      ref={ref}
-      className={on && run !== null && !past ? 'ob-clip is-on' : 'ob-clip'}
-      src={clipUrl(shot)}
-      muted
-      playsInline
-      preload="auto"
-      disablePictureInPicture
-      aria-hidden="true"
-      tabIndex={-1}
-      onCanPlayThrough={() => {
-        ready.current = true;
-      }}
-      onPlaying={() => setOn(true)}
-      onWaiting={() => setOn(false)}
-      onError={() => {
-        failed.current = true;
-        setOn(false);
-      }}
-    />
-  );
-}
-
-// ---------- The intro ----------
-
-/** --nigi-out, for Nigi's travel and landing (D122: travel 300 ms, settle 180 ms). */
-export const NIGI_OUT = 'cubic-bezier(.2, .8, .2, 1)';
-export const TRAVEL_MS = 300;
-export const SETTLE_MS = 180;
-/** The landing: a little squash at 35%, then back. */
-export const SETTLE_FRAMES: Keyframe[] = [{ transform: 'none' }, { transform: 'scale(1.035, .965)', offset: 0.35 }, { transform: 'none' }];
-/** Captions exit before the next shot (D122). */
-const CAPTION_EXIT_MS = 150;
-
-export const canAnimate = () => typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
-
-/** Back on Goal (D122): the intro reopens on shot 5, settled and drawn; Nigi travels back from here. */
-export interface IntroReturn {
-  from: DOMRect | null;
-}
-
-function initialState(reduced: boolean, back: IntroReturn | null): State {
-  const last = SHOTS.length - 1;
-  if (back) return { shot: last, seek: shotLength(last), cap: lastCap(last), run: 0, settled: true };
-  const d = devStart();
-  if (reduced) return { shot: d.shot, seek: shotLength(d.shot), cap: lastCap(d.shot), run: 0, settled: true };
-  return { shot: d.shot, seek: d.seek, cap: capAt(d.shot, d.seek), run: 0, settled: d.seek >= shotLength(d.shot) };
-}
-
 export function Intro({
   reduced,
-  back,
   leaving,
-  onFinish,
   onSkip,
+  onLearn,
+  music,
+  musicSlot,
+  onMusic,
+  onPaused,
 }: {
   reduced: boolean;
-  back: IntroReturn | null;
-  /** Leaving for Goal: an inert overlay while its parts fade ('travel' keeps Nigi's spot for the move). */
+  /** The story is fading away into the questions: by Nigi's travel, or after Skip intro or Esc. It holds still. */
   leaving: 'travel' | 'skip' | null;
-  /** Next on the settled last shot, with where Nigi is drawn on screen. */
-  onFinish: (from: DOMRect | null) => void;
-  /** Skip intro, or Esc: to Goal (D98). */
   onSkip: () => void;
+  /** "I want to learn", with where the end's Nigi is on screen (null: no layout to measure). */
+  onLearn: (nigi: NigiSpot | null) => void;
+  music: MusicView;
+  /** This visit may have music: the Music pill's corner is kept from the start, so Skip intro never moves. */
+  musicSlot: boolean;
+  onMusic: () => void;
+  /** The student paused or played the story (the music follows, D179). */
+  onPaused: (paused: boolean) => void;
 }) {
-  const [state, dispatch] = useReducer(reduce, null, () => initialState(reduced, back));
-  const [clips] = useState(() => !reduced && back === null && clipsAllowed());
-  const [loadedUpTo, setLoadedUpTo] = useState(0);
-  /** The captions are fading out before the next shot. */
-  const [exiting, setExiting] = useState(false);
-  const exitTimer = useRef(0);
-  /** Back on Goal: Nigi's drawing travels from Goal's anchor to its place in the frame, then lands. */
-  const [returning, setReturning] = useState(() => !reduced && back?.from != null && canAnimate());
-  const travel = useRef<Animation | null>(null);
+  const stopped = leaving !== null;
+  const [opts] = useState(readOptions);
+  const [init] = useState(() => opening(reduced, opts));
+  const [snap, setSnap] = useState<Snapshot>(init.snap);
+  const [view, setView] = useState<View>(init.view);
+  const [story, setStory] = useState<Story>(init.story);
+  const [paused, setPaused] = useState(false);
+  const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden');
+  const [pressed, setPressed] = useState(false);
+  const engRef = useRef<Engine | null>(null);
+  const videosRef = useRef(new Map<string, HTMLVideoElement>());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
-  const nextRef = useRef<HTMLButtonElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const travelerRef = useRef<HTMLDivElement>(null);
-  const { shot, cap, seek, run, settled } = state;
-  const s = SHOTS[shot];
-  const last = SHOTS.length - 1;
+  const learnRef = useRef<HTMLButtonElement>(null);
+  const pressedRef = useRef(false);
 
-  // Skip intro is the first focus (D98); back from Goal, focus is on Next (D122).
-  useEffect(() => {
-    (back ? nextRef : skipRef).current?.focus({ preventScroll: true });
-    // Once, on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // The shot's clock: each caption at its time, then the shot settles. Nothing advances by itself.
-  useEffect(() => {
-    if (settled || leaving) return;
-    const timers: number[] = [];
-    SHOTS[shot].caps.forEach((_, i) => {
-      const at = capTime(shot, i) - seek;
-      if (at > 0) timers.push(window.setTimeout(() => dispatch({ type: 'cap', cap: i }), at));
-    });
-    timers.push(window.setTimeout(() => dispatch({ type: 'settled' }), Math.max(0, shotLength(shot) - seek)));
-    return () => timers.forEach((x) => window.clearTimeout(x));
-  }, [shot, seek, run, settled, leaving]);
-
-  // The next clip starts loading when this shot starts.
-  useEffect(() => {
-    if (!clips) return;
-    const id = window.setTimeout(() => setLoadedUpTo((n) => Math.max(n, shot + 1)), 0);
-    return () => window.clearTimeout(id);
-  }, [shot, clips]);
-
-  useEffect(() => () => window.clearTimeout(exitTimer.current), []);
-
-  // Back on Goal: the traveller starts on Goal's Nigi and moves (300) to the drawn Nigi's place, lands
-  // (180), and the scene's own Nigi takes over. Without Web Animations, Nigi is simply there.
+  // The engine lives outside React's state: one object, changed by the clock and by the clips' events, which
+  // hands React a new view only when something on screen changes.
   useLayoutEffect(() => {
-    const el = travelerRef.current;
-    const scene = sceneRef.current;
-    const from = back?.from;
-    if (!returning || !el || !scene || !from) return;
-    const to = poseRectIn(scene.getBoundingClientRect());
-    el.style.left = `${to.left}px`;
-    el.style.top = `${to.top}px`;
-    el.style.width = `${to.width}px`;
-    el.style.height = `${to.height}px`;
-    const k = from.width / to.width;
-    const move = el.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${k})` }, { transform: 'none' }], {
-      duration: TRAVEL_MS,
-      easing: NIGI_OUT,
-    });
-    travel.current = move;
-    move.onfinish = () => {
-      el.style.transformOrigin = '50% 100%';
-      const land = el.animate(SETTLE_FRAMES, { duration: SETTLE_MS, easing: NIGI_OUT });
-      travel.current = land;
-      land.onfinish = () => setReturning(false);
+    engRef.current ??= {
+      story: init.story,
+      view: init.view,
+      t0: init.t,
+      w0: performance.now(),
+      last: init.t,
+      running: false,
+      video: null,
+      clipStart: 0,
+      started: false,
+      waitSince: 0,
+      joinUntil: init.story.shots[init.snap.shot].clipStart + JOIN_MS + Math.max(0, init.t - init.story.shots[init.snap.shot].clipStart),
+      pending: null,
+      kick: null,
+      fresh: true,
+      key: snapshotKey(init.snap),
+      raf: 0,
+      runs: 0,
+      clips: init.clips,
+      forced: opts.set,
+      failed: new Set(),
     };
-    // The scene's own Nigi never depends on an animation's end event alone (cancellable-state-transitions).
-    const fallback = window.setTimeout(() => setReturning(false), TRAVEL_MS + SETTLE_MS + 400);
-    return () => {
-      window.clearTimeout(fallback);
-      move.onfinish = null;
-      move.cancel();
-      travel.current?.cancel();
-    };
-    // Once, on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [init, opts]);
+
+  // Skip intro is the first focus (D98, D168).
+  useEffect(() => {
+    skipRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const nigiRect = useCallback(() => (sceneRef.current ? poseRectIn(sceneRef.current.getBoundingClientRect()) : null), []);
-
-  const toNextShot = useCallback(() => {
-    window.clearTimeout(exitTimer.current);
-    exitTimer.current = 0;
-    setExiting(false);
-    dispatch({ type: 'go', shot: Math.min(last, shot + 1), still: reduced });
-  }, [last, shot, reduced]);
-
-  // Next, a frame tap, Enter, Space or →. Any input first ends what's running (D122).
-  const next = useCallback(() => {
-    if (leaving) return;
-    if (returning) {
-      travel.current?.cancel();
-      setReturning(false);
-    }
-    if (exitTimer.current) {
-      toNextShot();
-      return;
-    }
-    if (!settled) {
-      dispatch({ type: 'settle-now' });
-      return;
-    }
-    if (shot === last) {
-      onFinish(nigiRect());
-      return;
-    }
-    if (reduced) {
-      toNextShot();
-      return;
-    }
-    setExiting(true);
-    exitTimer.current = window.setTimeout(toNextShot, CAPTION_EXIT_MS);
-  }, [leaving, returning, settled, shot, last, reduced, onFinish, nigiRect, toNextShot]);
-
-  // Keys work wherever focus is (after a tap on the frame it's on the page): Esc is Skip intro, → is
-  // Next, and Enter or Space are Next unless they're pressing a button (Skip intro or Next itself).
+  // The button gets focus as it appears.
   useEffect(() => {
-    if (leaving) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
+    if (snap.button) learnRef.current?.focus({ preventScroll: true });
+  }, [snap.button]);
+
+  // A hidden tab pauses the story; it carries on when the tab is back, unless the student paused it.
+  useEffect(() => {
+    const onVis = () => setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  const commit = useCallback((e: Engine, storyChanged = false) => {
+    setView(e.view);
+    if (storyChanged) setStory(e.story);
+  }, []);
+
+  /** Clip-driven while a clip plays, the wall clock otherwise; never runs backwards. */
+  const readT = useCallback((e: Engine, now: number) => {
+    let t = e.video ? e.clipStart + e.video.currentTime * 1000 : e.t0 + (e.running ? now - e.w0 : 0);
+    if (t < e.last) t = e.last;
+    e.last = t;
+    return t;
+  }, []);
+
+  const toWall = useCallback((e: Engine, t: number, now: number) => {
+    e.video = null;
+    e.t0 = t;
+    e.w0 = now;
+  }, []);
+
+  /** The current shot carries on drawn from `t` (its clip failed, stalled or can't join). */
+  const toDrawn = useCallback(
+    (e: Engine, t: number, now: number) => {
+      const cur = e.view.cur;
+      const v = videosRef.current.get(clipKey(cur.set, cur.shot));
+      v?.pause();
+      e.failed.add(clipKey(cur.set, cur.shot));
+      toWall(e, t, now);
+      e.started = false;
+      e.waitSince = 0;
+      e.pending = null;
+      e.kick = null;
+      e.runs += 1;
+      const prev = e.view.prev && LEAD_MS[cur.shot] === 0 && !e.story.still ? null : e.view.prev;
+      e.view = { ...e.view, prev, cur: { ...cur, source: 'drawn', seek: t - e.story.shots[cur.shot].start, run: e.runs, presented: false, joining: false, joined: false } };
+      commit(e);
+    },
+    [commit, toWall],
+  );
+
+  /** The clip shows its own frames now: an outgoing clip at a hard cut can go, a joining clip takes over. */
+  const presented = useCallback(
+    (e: Engine, run: number) => {
+      const p = e.pending;
+      if (!p || p.run !== run || e.view.cur.run !== run) return;
+      e.pending = null;
+      e.kick = null;
+      const cur = e.view.cur;
+      if (cur.joining) {
+        // Its seek or its data came late: its frame is a moment the drawing has already passed. The clip goes and
+        // the drawing carries on, so the picture never goes back and the clock never waits for it.
+        if (joinTooLate(e.last, e.story.shots[cur.shot].clipStart, p.video.currentTime)) {
+          p.video.pause();
+          e.failed.add(clipKey(cur.set, cur.shot));
+          e.view = { ...e.view, cur: { ...cur, joining: false } };
+          commit(e);
+          return;
+        }
+        e.video = p.video;
+        e.clipStart = e.story.shots[cur.shot].clipStart;
+        e.started = true;
+      }
+      const prev = LEAD_MS[cur.shot] === 0 ? null : e.view.prev;
+      const shot = e.story.shots[cur.shot];
+      const loads = loadKeys(e.view.sets, cur.shot, [], e.last >= shot.clipStart);
+      e.view = { ...e.view, prev, cur: { ...cur, source: 'clip', presented: true, joining: false, joined: cur.joining }, loads };
+      commit(e);
+    },
+    [commit],
+  );
+
+  /** The clip shows once a frame at or after `from` (its time when asked) is up: never one from before a seek. */
+  const watch = useCallback(
+    (e: Engine, v: HTMLVideoElement, run: number) => {
+      const from = v.currentTime;
+      e.pending = { run, video: v, from };
+      if (!('requestVideoFrameCallback' in v)) return;
+      const onFrame = (_now: number, meta: VideoFrameCallbackMetadata) => {
+        if (e.pending?.video !== v || e.pending.run !== run) return;
+        if (meta.mediaTime + 0.05 < from) v.requestVideoFrameCallback(onFrame);
+        else presented(e, run);
+      };
+      v.requestVideoFrameCallback(onFrame);
+    },
+    [presented],
+  );
+
+  /**
+   * A drawn shot's clip is asked to play out of sight from the story's time (a phone may load a clip's data only
+   * once it is played). It may join once it is playing and has shown a frame. A refusal (Low Power Mode, no
+   * autoplay) keeps every later shot drawn too.
+   */
+  const kick = useCallback((e: Engine, v: HTMLVideoElement, t: number) => {
+    const cur = e.view.cur;
+    const key = clipKey(cur.set, cur.shot);
+    try {
+      v.currentTime = Math.max(0, (t - e.story.shots[cur.shot].clipStart) / 1000);
+    } catch {
+      // before its metadata a seek can throw; it plays from the start
+    }
+    const k = { run: cur.run, video: v, from: v.currentTime, framed: false };
+    e.kick = k;
+    v.playbackRate = 1;
+    v.play().catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === 'AbortError') return; // paused by us (Pause, hidden tab)
+      e.failed.add(key);
+      if (err instanceof DOMException && err.name === 'NotAllowedError') e.clips = false;
+      if (e.kick === k) e.kick = null;
+    });
+    if ('requestVideoFrameCallback' in v) {
+      v.requestVideoFrameCallback(() => {
+        k.framed = true;
+      });
+    }
+  }, []);
+
+  const startClip = useCallback(
+    (e: Engine, t: number) => {
+      const cur = e.view.cur;
+      const key = clipKey(cur.set, cur.shot);
+      const v = videosRef.current.get(key);
+      if (!v) {
+        toDrawn(e, t, performance.now());
+        return;
+      }
+      const shot = e.story.shots[cur.shot];
+      e.started = true;
+      e.video = v;
+      e.clipStart = shot.clipStart;
+      const into = Math.max(0, (t - shot.clipStart) / 1000);
+      try {
+        if (Math.abs(v.currentTime - into) > 0.05) v.currentTime = into;
+      } catch {
+        // seeking before metadata can throw; it plays from the start
+      }
+      v.playbackRate = 1;
+      v.play().catch((err: unknown) => {
+        // Refused or failed (Low Power Mode, a decode error): drawn from here. A pause of ours is no failure.
+        if (err instanceof DOMException && err.name === 'AbortError' && !e.running) return;
+        if (err instanceof DOMException && err.name === 'NotAllowedError') e.clips = false;
+        if (e.view.cur.run === cur.run && e.view.cur.source === 'clip') toDrawn(e, readT(e, performance.now()), performance.now());
+      });
+      if (!cur.presented) watch(e, v, cur.run);
+    },
+    [readT, toDrawn, watch],
+  );
+
+  /** A new shot: its set (from the window now), its source, and what stays on screen from the last one. */
+  const beginShot = useCallback(
+    (e: Engine, i: number, t: number, now: number) => {
+      const set = e.forced ?? setFor(window.innerWidth, window.innerHeight);
+      let sets = e.view.sets;
+      let storyChanged = false;
+      if (sets[i] !== set) {
+        sets = sets.map((s, j) => (j >= i ? set : s));
+        e.story = e.story.still ? buildStillStory(sets) : buildStory(sets);
+        storyChanged = true;
+      }
+      const key = clipKey(set, i);
+      const v = videosRef.current.get(key);
+      // Ready to play through: it is the shot from its first frame. Otherwise drawn, and it is asked to play anyway.
+      const ready = e.clips && !!v && !e.failed.has(key) && v.readyState >= 4;
+      const old = e.view.cur;
+      // Kept under a fading-in lights layer, a crossfading still, or (at a hard cut) until the next clip shows.
+      const keep = e.story.still || LEAD_MS[i] > 0 || (ready && old.source === 'clip');
+      if (e.video) toWall(e, t, now);
+      e.kick?.video.pause();
+      e.started = false;
+      e.waitSince = 0;
+      e.pending = null;
+      e.kick = null;
+      e.runs += 1;
+      const start = e.story.shots[i].start;
+      const cur: Run = { shot: i, set, source: ready ? 'clip' : 'drawn', seek: t - start, run: e.runs, presented: false, joining: false, joined: false };
+      e.joinUntil = e.story.shots[i].clipStart + JOIN_MS;
+      // This lead's lights were mounted ahead (armed): they start now, re-measured. With no lead, the next
+      // shot's lights are mounted now, hidden, so its lead's first frame only starts them.
+      let lights: Lights | null = null;
+      const root = rootRef.current;
+      if (!e.story.still && root) {
+        const r = root.getBoundingClientRect();
+        if (LEAD_KIND[i]) lights = lightsFor(i, old.set, r, t - start, false, old.source === 'clip');
+        else if (i + 1 < SHOT_COUNT && LEAD_KIND[i + 1]) lights = lightsFor(i + 1, set, r, 0, true);
+      }
+      const outgoing = keep && old.source === 'clip' ? [clipKey(old.set, old.shot)] : [];
+      // The shot after this one preloads once the lead is over (a new video in the lead's first frame was a long one).
+      e.view = { cur, prev: keep ? old : null, sets, loads: e.clips ? loadKeys(sets, i, outgoing, LEAD_MS[i] === 0) : [], lights };
+      commit(e, storyChanged);
+      if (ready && LEAD_MS[i] === 0) startClip(e, t);
+    },
+    [commit, startClip, toWall],
+  );
+
+  /**
+   * A drawn shot, in its join window: its clip is asked to play (out of sight), and once it is really playing it
+   * is moved to the story's time and fades in over the drawing, if that frame isn't too late (presented). Past
+   * the window it stops.
+   */
+  const maybeJoin = useCallback(
+    (e: Engine, t: number, s: Snapshot) => {
+      const cur = e.view.cur;
+      if (cur.source !== 'drawn' || cur.joining) return;
+      if (!e.clips || s.phase !== 'clip' || t > e.joinUntil) {
+        if (e.kick) {
+          e.kick.video.pause();
+          e.kick = null;
+        }
+        return;
+      }
+      const key = clipKey(cur.set, cur.shot);
+      const v = videosRef.current.get(key);
+      if (!v || e.failed.has(key)) return;
+      if (e.kick?.video !== v || e.kick.run !== cur.run) {
+        kick(e, v, t);
+        return;
+      }
+      const k = e.kick;
+      // requestVideoFrameCallback's backstop: playing, and its time has moved since it was asked.
+      if (!k.framed && !v.paused && v.readyState >= 2 && v.currentTime > k.from + 0.03) k.framed = true;
+      // A first frame or a seek's frame alone isn't playing: a clip still loading shows one and then waits.
+      if (!canJoin(v, k)) return;
+      const shot = e.story.shots[cur.shot];
+      // Playing at most 0.2 s behind the story (it started late): it joins as it is, and the clock holds until it
+      // catches up. Further off, it moves a little ahead of the story, for the time the seek and its frame take.
+      const lag = (t - shot.clipStart) / 1000 - v.currentTime;
+      if (lag < -0.05 || lag > JOIN_BEHIND_MS / 1000) {
+        const into = (t - shot.clipStart) / 1000 + 0.12;
+        if (into > CLIP_S[cur.set][cur.shot] - 0.3) return;
+        try {
+          v.currentTime = into;
+        } catch {
+          return;
+        }
+      }
+      e.view = { ...e.view, cur: { ...cur, joining: true } };
+      commit(e);
+      v.playbackRate = 1;
+      v.play().catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError' && !e.running) return;
+        e.failed.add(key);
+        if (e.view.cur.run === cur.run) {
+          e.pending = null;
+          e.kick = null;
+          e.view = { ...e.view, cur: { ...e.view.cur, joining: false } };
+          commit(e);
+        }
+      });
+      watch(e, v, cur.run);
+    },
+    [commit, kick, watch],
+  );
+
+  /** One frame of the story clock. */
+  const step = useCallback(() => {
+    const e = engRef.current;
+    if (!e) return;
+    const now = performance.now();
+    // The wall clock starts on the first frame drawn, not at mount (reduced motion's first still was 0.1 s short).
+    if (e.fresh) {
+      e.fresh = false;
+      e.w0 = now;
+    }
+    let t = readT(e, now);
+    // A clip that has played out holds its last frame while the story clock goes on.
+    if (e.video?.ended) {
+      t = Math.max(t, e.clipStart + e.video.duration * 1000);
+      toWall(e, t, now);
+    }
+    let s = snapshot(e.story, t);
+    if (s.shot !== e.view.cur.shot) {
+      beginShot(e, s.shot, t, now);
+      s = snapshot(e.story, t);
+    }
+    const cur = e.view.cur;
+    const shot = e.story.shots[cur.shot];
+    if (cur.source === 'clip' && !e.started && t >= shot.clipStart) startClip(e, t);
+    // The lights layer is opaque (or the new still has faded in): the outgoing shot goes.
+    if (e.view.prev && (e.story.still ? t - shot.start >= FADE_MS : LEAD_MS[cur.shot] > 0 && !s.leadIn)) {
+      e.view = { ...e.view, prev: null, loads: e.clips ? loadKeys(e.view.sets, cur.shot, [], t >= shot.clipStart) : [] };
+      commit(e);
+    }
+    // The lead is over: the next shot's clip preloads now.
+    if (e.clips && t >= shot.clipStart && cur.shot + 1 < SHOT_COUNT) {
+      const next = clipKey(e.view.sets[cur.shot + 1], cur.shot + 1);
+      if (!e.view.loads.includes(next)) {
+        e.view = { ...e.view, loads: [...e.view.loads, next] };
+        commit(e);
+      }
+    }
+    // requestVideoFrameCallback's backstop: the clip's time has moved, so a frame of its own is up.
+    const p = e.pending;
+    if (p && !p.video.paused && p.video.currentTime > p.from + 0.03) presented(e, p.run);
+    if (cur.source === 'drawn') maybeJoin(e, t, s);
+    // A clip that stopped without being asked (no `waiting`: the browser paused it) is a stall: asked once to
+    // carry on, and drawn from here if it refuses or hasn't moved within STALL_MS.
+    const v = e.video;
+    if (cur.source === 'clip' && e.started && v && v.paused && !v.ended && !e.waitSince) {
+      e.waitSince = now;
+      v.play().catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError' && !e.running) return;
+        if (e.video === v && e.view.cur.source === 'clip') toDrawn(e, readT(e, performance.now()), performance.now());
+      });
+    }
+    if (cur.source === 'clip' && e.started && e.waitSince && now - e.waitSince > STALL_MS) toDrawn(e, t, now);
+    const bar = barRef.current;
+    if (bar) bar.style.transform = `scaleX(${Math.min(1, (e.story.still ? e.story.shots[s.shot].start : t) / e.story.endAt)})`;
+    const key = snapshotKey(s);
+    if (key !== e.key) {
+      e.key = key;
+      setSnap(s);
+    }
+    // Past the button nothing more happens; a clip still playing its last moments carries on by itself.
+    if (s.button && !(e.video && !e.video.ended)) e.running = false;
+  }, [beginShot, commit, maybeJoin, presented, readT, startClip, toDrawn, toWall]);
+
+  // The music follows Pause and Play (a hidden tab is the music's own business).
+  useEffect(() => {
+    onPaused(paused);
+  }, [paused, onPaused]);
+
+  // The clock runs while the story plays: not paused, not in a hidden tab, not over.
+  const running = !paused && !hidden && !stopped;
+  useEffect(() => {
+    const e = engRef.current;
+    if (!e || !running) return;
+    e.w0 = performance.now();
+    e.fresh = true;
+    e.running = true;
+    const v = e.video;
+    if (v && !v.ended) {
+      // A refused resume (the browser won't play it now) carries on drawn from the same story time.
+      v.play().catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError' && !e.running) return;
+        if (e.video === v && e.view.cur.source === 'clip') toDrawn(e, readT(e, performance.now()), performance.now());
+      });
+    } else if (e.view.cur.joining) e.pending?.video.play().catch(() => {});
+    else if (e.kick) e.kick.video.play().catch(() => {});
+    const loop = () => {
+      step();
+      if (e.running) e.raf = requestAnimationFrame(loop);
+    };
+    e.raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(e.raf);
+      e.t0 = readT(e, performance.now());
+      e.running = false;
+      e.video?.pause();
+      if (e.view.cur.joining) e.pending?.video.pause();
+      e.kick?.video.pause();
+    };
+  }, [running, step, readT, toDrawn]);
+
+  // Every clip leaves the page paused.
+  useEffect(() => {
+    const videos = videosRef.current;
+    return () => videos.forEach((v) => v.pause());
+  }, []);
+
+  // Keys: Esc skips everywhere; Space pauses or plays unless focus is on a control (it presses that instead).
+  useEffect(() => {
+    if (stopped) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
         onSkip();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        next();
-      } else if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof Element && e.target.closest('button, a, input, textarea'))) {
-        e.preventDefault();
-        next();
+      } else if (ev.key === ' ' && !snap.ended && !(ev.target instanceof Element && ev.target.closest('button, a, input, textarea, select'))) {
+        ev.preventDefault();
+        setPaused((p) => !p);
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [leaving, next, onSkip]);
+  }, [stopped, snap.ended, onSkip]);
 
-  const spoken = s.caps
-    .slice(0, cap + 1)
-    .map((c) => plain(c.text))
-    .join(' ');
-  const page = ['ob-intro-page', `is-${s.bg}`, back ? 'is-return' : '', returning ? 'is-returning' : '', leaving ? `is-leaving is-leaving-${leaving}` : '']
+  const attachVideo = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) return;
+    const key = el.dataset.clip ?? '';
+    el.muted = true;
+    el.defaultMuted = true;
+    el.playbackRate = 1;
+    videosRef.current.set(key, el);
+    return () => {
+      el.pause();
+      if (videosRef.current.get(key) === el) videosRef.current.delete(key);
+    };
+  }, []);
+
+  const onClipError = useCallback(
+    (key: string) => {
+      const e = engRef.current;
+      if (!e) return;
+      e.failed.add(key);
+      const cur = e.view.cur;
+      if (clipKey(cur.set, cur.shot) === key && (cur.source === 'clip' || cur.joining)) {
+        if (cur.source === 'clip') toDrawn(e, readT(e, performance.now()), performance.now());
+        else {
+          e.pending = null;
+          e.view = { ...e.view, cur: { ...cur, joining: false } };
+          commit(e);
+        }
+      }
+    },
+    [commit, readT, toDrawn],
+  );
+
+  const onWaiting = useCallback((key: string, waiting: boolean) => {
+    const e = engRef.current;
+    if (!e || clipKey(e.view.cur.set, e.view.cur.shot) !== key) return;
+    e.waitSince = waiting ? performance.now() : 0;
+  }, []);
+
+  function learn() {
+    if (pressedRef.current) return;
+    pressedRef.current = true;
+    setPressed(true);
+    haptic(15);
+    const root = rootRef.current;
+    const cur = view.cur;
+    const comp = COMPS[cur.set];
+    onLearn(root ? placeIn(boxIn(root.getBoundingClientRect(), cur.set), comp, cur.source === 'clip' ? comp.endNigi : comp.nigi) : null);
+  }
+
+  const cur = view.cur;
+  const prev = view.prev;
+  const still = story.still;
+  // The page colour: the outgoing shot's while a lights layer fades in over it, then the shot's own.
+  const pageBg = snap.leadIn && prev ? SHOT_BG[prev.shot] : SHOT_BG[snap.shot];
+
+  // Drawings on screen: the outgoing one (at its end) and this shot's, which under a clip is its poster, held
+  // still. Keyed by run, so a drawing moving from "this shot" to "outgoing" stays the same node.
+  const scenes: { r: Run; role: 'cur' | 'prev' }[] = [];
+  if (prev && prev.source === 'drawn') scenes.push({ r: prev, role: 'prev' });
+  scenes.push({ r: cur, role: 'cur' });
+
+  const spoken = (() => {
+    if (snap.shown === 0) return '';
+    const newest = snap.shown - 1;
+    const idx = still ? GROUPS[LINES[newest].group] : [newest];
+    const text = idx.map((k) => plain(LINES[k].text)).join(' ');
+    return idx.includes(0) ? `Nigi says: ${text}` : text;
+  })();
+
+  const rootClass = [
+    'ob-story',
+    `is-${pageBg}`,
+    still ? 'is-still' : '',
+    paused || hidden ? 'is-paused' : '',
+    snap.ended ? 'is-ended' : '',
+    leaving ? `is-out-${leaving}` : '',
+  ]
     .filter(Boolean)
     .join(' ');
-  const capClass = ['ob-cap', s.caps.length > 1 ? 'is-both' : '', exiting ? 'is-out' : '', reduced ? 'ob-fade' : ''].filter(Boolean).join(' ');
 
   return (
-    <div className={page} inert={leaving ? true : undefined}>
-      <div className="ob-intro-grid">
-        <div className={`ob-intro is-${s.bg}${reduced ? ' is-still' : ''}`}>
-          {/* The drawn scene, the clip's poster and its fallback. Re-keyed per shot and when settled at once. */}
-          <div className={reduced ? 'ob-scene ob-fade' : 'ob-scene'} key={`${shot}:${run}`} ref={sceneRef} style={{ '--seek': `${seek}ms` } as CSSProperties}>
-            <Scene shot={shot} still={reduced} />
+    <div className={rootClass} ref={rootRef} inert={stopped || undefined}>
+      {!snap.ended && <h1 className="sr-only">Nigi's intro</h1>}
+
+      <div className="ob-stage" aria-hidden="true">
+        {scenes.map(({ r, role }) => {
+          const shotT = story.shots[r.shot];
+          // The outgoing drawing shows its last frame; a poster under a clip holds still.
+          const seek = role === 'prev' ? shotT.end - shotT.start : r.seek;
+          const cls = ['ob-layer', `is-${SHOT_BG[r.shot]}`, role === 'prev' ? 'is-prev' : 'is-cur', still && role === 'cur' && prev ? 'ob-fade' : '', r.source === 'clip' ? 'is-held' : '']
+            .filter(Boolean)
+            .join(' ');
+          return (
+            <div key={`s${r.shot}:${r.run}`} className={cls} style={{ '--seek': `${seek}ms` } as CSSProperties}>
+              <div className={`ob-box is-${r.set}`}>
+                <Scene shot={r.shot} set={r.set} still={still} />
+              </div>
+            </div>
+          );
+        })}
+        {view.loads.map((key) => {
+          const [set, n] = key.split(':') as [SetName, string];
+          const shot = Number(n);
+          const isCur = shot === cur.shot && set === cur.set;
+          const isPrev = !!prev && prev.source === 'clip' && shot === prev.shot && set === prev.set;
+          const on = (isCur && cur.source === 'clip') || isPrev;
+          const cls = ['ob-clipbox', `is-${set}`, on ? 'is-on' : '', isPrev ? 'is-prev' : '', isCur && cur.joined ? 'is-join' : '']
+            .filter(Boolean)
+            .join(' ');
+          return (
+            <div key={key} className={cls}>
+              <video
+                ref={attachVideo}
+                data-clip={key}
+                className="ob-clip"
+                src={clipUrl(key)}
+                muted
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                tabIndex={-1}
+                onError={() => onClipError(key)}
+                onWaiting={() => onWaiting(key, true)}
+                onPlaying={() => onWaiting(key, false)}
+              />
+            </div>
+          );
+        })}
+        {/* The hand-off: the last shot's end, drawn still without its Nigi, over the clip or the drawing. */}
+        {leaving === 'travel' && !still && (
+          <div className="ob-layer is-snow is-handoff">
+            <div className={`ob-box is-${cur.set}`}>
+              <Scene shot={cur.shot} set={cur.set} still nigi={false} />
+            </div>
           </div>
-          {clips && SHOTS.map((_, i) => (i <= loadedUpTo ? <Clip key={i} shot={i} run={i === shot ? run : null} seek={seek} /> : null))}
-          {/* A tap anywhere on the frame is Next. Pointer only: the Next button is its keyboard twin. */}
-          <div className="ob-next-line" aria-hidden="true" onClick={next} />
-          <div className="ob-storybar" aria-hidden="true">
-            {SHOTS.map((_, i) => (
-              <span key={i} className={i < shot ? 'is-done' : ''}>
-                {i === shot && (
-                  <i key={run} className={reduced ? 'is-full' : 'is-run'} style={{ '--len': `${shotLength(shot)}ms`, '--seek': `${seek}ms` } as CSSProperties} />
-                )}
-              </span>
-            ))}
+        )}
+        {view.lights && (view.lights.armed || (snap.lights && view.lights.shot === snap.shot)) && (
+          <div
+            key={`l${view.lights.shot}`}
+            className={`ob-lights is-${view.lights.kind}${view.lights.armed ? ' is-armed' : ''}`}
+            style={{ '--seek': `${view.lights.seek}ms`, '--out-at': `${LIGHTS_OUT_AT[view.lights.kind]}ms` } as CSSProperties}
+          >
+            <div className="ob-lights-fade">
+              <div className="ob-disk" style={{ left: view.lights.x, top: view.lights.y, width: view.lights.d, height: view.lights.d }} />
+              <div className={`ob-box is-${view.lights.set}`}>
+                <LightsArt kind={view.lights.kind} set={view.lights.set} clip={view.lights.clip} />
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="ob-intro-side">
-          <div className="ob-intro-top">
-            <button className="ob-skip-i" type="button" ref={skipRef} onClick={onSkip}>
-              Skip intro
-            </button>
-          </div>
-          <div className="ob-intro-words">
-            {/* Every line of the shot is here from the start, hidden until due, so nothing shifts. */}
-            <div className={capClass} aria-hidden="true" key={`c${shot}`}>
-              {s.caps.map((c, i) => (
-                <Line key={i} text={c.text} shown={i <= cap} />
+        )}
+      </div>
+
+      <div className="ob-caps" aria-hidden="true">
+        {snap.groups.map((g) => {
+          const shot = LINES[GROUPS[g][0]].shot;
+          const out = snap.leaving.includes(g);
+          const cls = ['ob-group', `is-${view.sets[shot]}`, `is-${SHOT_BG[shot]}`, out ? 'is-out' : '', still ? 'ob-fade' : ''].filter(Boolean).join(' ');
+          return (
+            <div key={g} className={cls}>
+              {GROUPS[g].map((k) => (
+                <Line key={k} text={LINES[k].text} shown={k < snap.shown} />
               ))}
             </div>
-            {/* Present from each shot's first frame and never re-keyed, so focus stays on it. */}
-            <button className="ob-next-btn" type="button" ref={nextRef} onClick={next}>
-              Next
-            </button>
-          </div>
-          <div className="sr-only" aria-live="polite" aria-label="Nigi's intro">
-            {spoken && `Nigi says: ${spoken}`}
-          </div>
-        </div>
+          );
+        })}
       </div>
-      {returning && (
-        <div className="ob-traveler" ref={travelerRef} aria-hidden="true">
-          <NigiPose pose="calm" />
+
+      {snap.ended && (
+        <div className={`ob-end is-${cur.set}`}>
+          <h1 id="ob-end-q" className="ob-end-q">
+            {END_LINE}
+          </h1>
+          {snap.button && (
+            <button ref={learnRef} className="btn btn-primary ob-learn" type="button" aria-describedby="ob-end-q" disabled={pressed} onClick={learn}>
+              {END_BUTTON}
+            </button>
+          )}
         </div>
       )}
+
+      {/* Once the story has ended Skip intro, Pause and the bar fade out, and can't be reached while they do (Esc
+          still skips); with the button they're gone. Music stays: it still plays on the end screen (WCAG 1.4.2).
+          One row: [Pause] ... [Skip intro][Music], Music in the top-right corner (D180). In the page Skip intro comes
+          first (the first focus), then Pause, then Music: the Tab order. */}
+      <div className="ob-pills">
+        {!snap.button && (
+          <button ref={skipRef} className="ob-pill ob-skip" type="button" onClick={onSkip} inert={snap.ended || undefined}>
+            Skip intro
+          </button>
+        )}
+        {/* Kept in place (hidden) once gone. Its width is the wider label's, so it never changes with Play. */}
+        <button
+          className={snap.button ? 'ob-pill ob-pause is-gone' : 'ob-pill ob-pause'}
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          inert={snap.ended || undefined}
+          aria-hidden={snap.button || undefined}
+          tabIndex={snap.button ? -1 : undefined}
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
+          <span className="ob-pause-txt">
+            <span>{paused ? 'Play' : 'Pause'}</span>
+            <span aria-hidden="true">Pause</span>
+          </span>
+        </button>
+        <MusicPill music={music} onToggle={onMusic} reserve={musicSlot} />
+      </div>
+      {!snap.button && (
+        <div className="ob-bar" aria-hidden="true">
+          <i ref={barRef} />
+        </div>
+      )}
+
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {spoken}
+      </p>
     </div>
   );
 }

@@ -1,12 +1,13 @@
-// Nigi's onboarding data (D91, D112): the goal and subjects round-trip through Export and Restore; an
+// Nigi's onboarding data (D91, D112, D177): the goal and subjects round-trip through Export and Restore; an
 // older file restores with no goal and no subjects; a bad value refuses the whole file and changes
-// nothing. Who sees onboarding. The goal only reads today's XP (D73, D89). Today's one Nigi line (D92).
+// nothing. Start learning saves both in one write (D91, back in R-G); who sees onboarding. The goal only reads
+// today's XP (D73, D89). Today's one Nigi line (D92). Nigi's subject lines.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { NigiriDb } from '../src/lib/db';
+import { getSettings, SETTINGS_ID, type DailyGoal, type NigiriDb } from '../src/lib/db';
 import { checkBackup, exportBackupText, readAll, restoreBackup } from '../src/lib/backup';
 import { goalLabel, nigiToday, saveDailyGoal, saveOnboarding, shouldShowOnboarding, xpToday, type NigiTodayInput } from '../src/lib/onboarding';
 import { addCard, createDeck } from '../src/lib/saves';
-import { isValidSubjectList, subjectsWithoutDeck } from '../src/lib/subjects';
+import { MANY_LINE, OTHER_LINES, SUBJECT_CHIPS, cleanSubject, isValidSubjectList, sameSubject, subjectLine, subjectsWithoutDeck } from '../src/lib/subjects';
 import { at, DAY, freshDb, MIN, scheduler, T0 } from './helpers';
 
 let db: NigiriDb;
@@ -17,6 +18,11 @@ afterEach(() => {
   db.close();
 });
 
+/** A goal and subjects in the settings record, as a restored backup leaves them. */
+async function seedSettings(d: NigiriDb, goal: DailyGoal | null, subjects: string[]) {
+  await d.settings.put({ ...(await getSettings(d)), id: SETTINGS_ID, dailyGoalXp: goal, subjects });
+}
+
 async function withData(d: NigiriDb) {
   const s = await scheduler();
   const deck = await createDeck(d, { name: 'Biology', colour: 'green' }, T0);
@@ -26,7 +32,7 @@ async function withData(d: NigiriDb) {
 describe('goal and subjects in the backup (D91)', () => {
   it('round-trip through Export and Restore', async () => {
     await withData(db);
-    await saveOnboarding(db, { goal: 200, subjects: ['Biology', 'German', 'A subject that is exactly forty chars..'] });
+    await seedSettings(db, 200, ['Biology', 'German', 'A subject that is exactly forty chars..']);
     const text = await exportBackupText(db, T0);
     const file = JSON.parse(text);
     expect(file.format).toBe(3);
@@ -46,7 +52,7 @@ describe('goal and subjects in the backup (D91)', () => {
     delete file.settings.dailyGoalXp;
     delete file.settings.subjects;
     const other = await freshDb();
-    await saveOnboarding(other, { goal: 300, subjects: ['Maths'] });
+    await seedSettings(other, 300, ['Maths']);
     expect((await restoreBackup(other, JSON.stringify(file))).ok).toBe(true);
     const after = await readAll(other);
     expect(after.settings.dailyGoalXp).toBeNull();
@@ -68,7 +74,7 @@ describe('goal and subjects in the backup (D91)', () => {
     for (const [name, mutate, message] of cases) {
       it(name, async () => {
         await withData(db);
-        await saveOnboarding(db, { goal: 100, subjects: ['Chemistry'] });
+        await seedSettings(db, 100, ['Chemistry']);
         const file = JSON.parse(await exportBackupText(db, T0));
         mutate(file.settings);
         const before = await readAll(db);
@@ -89,12 +95,22 @@ describe('goal and subjects in the backup (D91)', () => {
   });
 });
 
-describe('saving (one write on Yes; Settings tile)', () => {
-  it('saves the goal and subjects together and keeps the other settings', async () => {
+describe('saving (one write on Start learning, D91, D177; Settings tile)', () => {
+  it('saves the goal and subjects together and keeps every other setting', async () => {
     await db.settings.update('settings', { minutesPerDay: 30 });
-    await saveOnboarding(db, { goal: 50, subjects: ['Physics'] });
-    const st = (await readAll(db)).settings;
-    expect(st).toMatchObject({ minutesPerDay: 30, dailyGoalXp: 50, subjects: ['Physics'] });
+    const before = await readAll(db);
+    await saveOnboarding(db, { goal: 50, subjects: ['Physics', 'German'] });
+    const after = await readAll(db);
+    expect(after.settings).toEqual({ ...before.settings, dailyGoalXp: 50, subjects: ['Physics', 'German'] });
+    // Nothing else in the database changes.
+    expect({ ...after, settings: null }).toEqual({ ...before, settings: null });
+  });
+
+  it('a replay (?onboarding=1) rewrites only the goal and the subjects (D125(3))', async () => {
+    await seedSettings(db, 300, ['Maths']);
+    await db.settings.update('settings', { minutesPerDay: 45 });
+    await saveOnboarding(db, { goal: 100, subjects: [] });
+    expect((await readAll(db)).settings).toMatchObject({ minutesPerDay: 45, dailyGoalXp: 100, subjects: [] });
   });
 
   it('refuses a bad goal or list and writes nothing', async () => {
@@ -104,7 +120,7 @@ describe('saving (one write on Yes; Settings tile)', () => {
   });
 
   it('Settings can change the goal or set No goal, leaving subjects alone', async () => {
-    await saveOnboarding(db, { goal: 100, subjects: ['Maths'] });
+    await seedSettings(db, 100, ['Maths']);
     await saveDailyGoal(db, 300);
     expect((await readAll(db)).settings).toMatchObject({ dailyGoalXp: 300, subjects: ['Maths'] });
     await saveDailyGoal(db, null);
@@ -190,5 +206,23 @@ describe('subjects and New deck (D90)', () => {
     expect(isValidSubjectList([])).toBe(true);
     expect(isValidSubjectList(['ok'])).toBe(true);
     expect(isValidSubjectList(['x'.repeat(41)])).toBe(false);
+  });
+});
+
+describe("the Subjects step's chips and Nigi's lines (back in R-G, D177)", () => {
+  it('offers the twelve chips in order', () => {
+    expect(SUBJECT_CHIPS).toHaveLength(12);
+    expect(SUBJECT_CHIPS[0]).toBe('Biology');
+    expect(SUBJECT_CHIPS[11]).toBe('Computer science');
+  });
+  it('keeps a typed subject trimmed with single spaces, and compares ignoring case', () => {
+    expect(cleanSubject('  Marine   biology ')).toBe('Marine biology');
+    expect(sameSubject('german', 'German')).toBe(true);
+  });
+  it('has a line for known subjects and none for others; the other lines never echo the typed text', () => {
+    expect(subjectLine(' maths ')).toBe('Maths. Rules and definitions stick well on cards.');
+    expect(subjectLine('German')).toBe('German. Long words, short cards.');
+    expect(subjectLine('Astrophysics')).toBeNull();
+    for (const l of [...OTHER_LINES, MANY_LINE]) expect(l).not.toMatch(/!/);
   });
 });

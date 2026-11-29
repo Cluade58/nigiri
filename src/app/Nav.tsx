@@ -35,9 +35,9 @@ export function tabOf(path: string): Tab | null {
   return null;
 }
 
-/** The sidebar hides on Review and Done (the review route) and on the practice round (D77). */
+/** The sidebar hides on Review and Done (the review route) and on the practice rounds (D77; R-H's list rounds). */
 export function isReviewPath(path: string): boolean {
-  return path === '/review' || /^\/deck\/[^/]+\/(review|practice)$/.test(path);
+  return path === '/review' || /^\/deck\/[^/]+\/(review|practice)$/.test(path) || /^\/deck\/[^/]+\/stats\/[^/]+\/practice$/.test(path);
 }
 
 /**

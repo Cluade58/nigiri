@@ -244,7 +244,9 @@ test('J13: Continue after a reload resumes at the question of the card on screen
   await page.reload();
   const cont = page.getByRole('main').getByRole('link', { name: 'Continue Biology' });
   await expect(cont).toBeVisible();
-  await expect(page.locator('#lead-note')).toContainText(`2 reviewed so far. 2${NBSP}left, under a minute.`);
+  // R-H §5.2 (D192): Study's one number is the session's "2 cards left"; the line keeps what's done and the time.
+  await expect(page.locator('.study-band .due-focus')).toHaveText(/^2\scards left$/);
+  await expect(page.locator('#lead-note')).toContainText('2 reviewed so far. Under a minute.');
   await expect(page.getByRole('main').getByRole('link', { name: /^Review/ })).toHaveCount(0);
   await cont.click();
   await expect(page.locator('.rcard .t-card')).toHaveText(third);

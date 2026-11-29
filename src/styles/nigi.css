@@ -1,9 +1,10 @@
-/* Nigi's onboarding and Nigi in the app (D105-D112, D122; mockups/v3-revision-plan.md Part B).
-   Onboarding always draws with the default Ink + Cobalt + Snow tokens: its root carries data-theme="snow",
-   whatever theme is stored (D106). Nigi, its sparkles, the Skip intro pill, Next and the story bar use
-   Nigi's fixed sticker colours (#2B2530 line, white die-cut, yellow #FFD45C, pink #F28A92), the same in
-   every theme, never the accent (D94). Motion: transforms, opacity and clip-path only, timed by the
-   tokens below; nothing loops. Under prefers-reduced-motion only 150 ms crossfades remain (D94, D110). */
+/* Nigi's onboarding and Nigi in the app (D105-D112, D166-D169, D177-D179; mockups/r-f-plan.md, r-g-plan.md).
+   Onboarding is one full-screen story that plays by itself, then the two questions full screen on the Snow page,
+   always drawn with the default Ink + Cobalt + Snow tokens: its root carries data-theme="snow", whatever theme is
+   stored (D106). Nigi, its sparkles, the sticker pills (Skip intro, Pause, Music, Back, Skip) and the progress bar
+   use Nigi's fixed sticker colours (#2B2530 line, white die-cut, yellow #FFD45C, pink #F28A92), the same in every
+   theme, never the accent (D94). Motion: transform and opacity only; nothing loops. Under prefers-reduced-motion
+   only 150 ms crossfades remain (D94, D110). */
 
 :root {
   --nigi-out: cubic-bezier(.2, .8, .2, 1);
@@ -15,155 +16,181 @@
 .mascot { display: block; width: 100%; height: 100%; overflow: visible; }
 .spark { display: block; overflow: visible; }
 
-/* ---------- Motion tokens (D122), inside the onboarding ----------
-   press: buttons and chips; fade: exits and reduced-motion crossfades; step: incoming step content;
-   travel: Nigi's move; settle: its landing; react: the nod-hop; caption: D118, the user's; scene: lights
-   out, lights on and the Cobalt fill; cheer: the finale only. */
+/* ---------- Motion tokens, inside the onboarding ----------
+   press: buttons and chips; fade: a caption group leaving, the controls leaving, reduced-motion crossfades; step:
+   incoming step content; react: the nod-hop; caption: D118, the user's; scene: lights out, lights on and the Cobalt
+   fill; cheer: the finale. */
 .ob-root, .ob-finale {
-  --t-press: 120ms; --t-fade: 150ms; --t-step: 240ms; --t-travel: 300ms; --t-settle: 180ms;
-  --t-react: 360ms; --t-greet: 900ms; --t-caption: 520ms; --t-scene: 600ms; --t-cheer: 700ms;
+  --t-press: 120ms; --t-fade: 150ms; --t-step: 240ms; --t-react: 360ms; --t-caption: 520ms; --t-scene: 600ms; --t-cheer: 700ms;
+  --fill-ease: cubic-bezier(.32, .72, 0, 1);
 }
-
-/* ---------- The onboarding root ---------- */
-.ob-root { min-height: 100vh; min-height: 100dvh; background: var(--page); color: var(--ink); }
 .ob-fade { animation: ob-fade var(--t-fade, 150ms) ease-out both; }
 @keyframes ob-fade { from { opacity: 0; } }
 @keyframes ob-in { from { opacity: 0; } }
 @keyframes ob-fade-away { to { opacity: 0; } }
 
-/* Press feedback inside the onboarding (D122): 120 ms, a .97 press with the colour change. */
-.ob-root .btn, .ob-root .ob-chip, .ob-root .ob-next-btn, .ob-root .ob-skip-i, .ob-root .btn-text {
-  transition: transform var(--t-press) var(--nigi-out), background-color var(--t-press) var(--nigi-out),
-    color var(--t-press) var(--nigi-out), border-color var(--t-press) var(--nigi-out);
+/* ---------- The story: the whole window at every size (r-f-plan §1) ----------
+   One layer over everything. The page behind is the shot's colour; each shot draws in a box with its clip's own
+   aspect ratio, as tall as the window and centred: a narrower window crops the sides, a wider one gets bands in
+   the shot's colour. Top and bottom never crop. No frame, no line, no phone shape, no columns.
+   The root covers the window and scrolls the questions itself (a landscape phone scrolls them), so nothing under
+   it (Today, as it fades in) ever gains height. */
+.ob-root {
+  position: fixed; inset: 0; z-index: 40; overflow: hidden auto; overscroll-behavior: contain;
+  background: var(--page); color: var(--ink); -webkit-tap-highlight-color: transparent;
 }
-.ob-root .btn:active:not([disabled]), .ob-root .ob-chip:active, .ob-root .ob-next-btn:active, .ob-root .ob-skip-i:active { transform: scale(.97); }
+.ob-root.is-leaving { pointer-events: none; animation: ob-fade-away 250ms ease-in both; }
+.ob-story {
+  position: fixed; inset: 0; z-index: 2; overflow: hidden; container: ob / size;
+  background: var(--page); color: var(--ink); -webkit-tap-highlight-color: transparent;
+}
+/* Leaving into the questions (r-g-plan §3): after "I want to learn" it fades out over 150 ms from 60 ms (gone at
+   210, before the questions' text comes in: a fade-through, D180), under the anchor's Nigi; after Skip intro or Esc,
+   over 150 ms. Inert meanwhile. The questions' Music pill, in the same box above it, has taken over (D180). */
+.ob-story.is-out-travel { pointer-events: none; animation: ob-fade-away 150ms var(--nigi-inout) 60ms both; }
+.ob-story.is-out-skip { pointer-events: none; animation: ob-fade-away var(--t-fade) var(--nigi-inout) both; }
+.ob-story.is-out-travel .ob-music, .ob-story.is-out-skip .ob-music { visibility: hidden; }
+/* The hand-off: the last shot's end drawn still without its Nigi, over the clip (the anchor's Nigi replaces it). */
+.ob-layer.is-handoff { z-index: 4; }
+.ob-story.is-ink { background: var(--ink); }
+.ob-root .btn { transition: transform var(--t-press) var(--nigi-out); }
+.ob-root .btn:active:not([disabled]) { transform: scale(.97); }
 
-/* ---------- Intro ----------
-   Phones: the frame is the whole screen; Skip intro sits top right and the captions above a full-width
-   Next, over the frame. Tablets: the same, framed 9:16 and centred. From 64em (and a landscape phone):
-   two columns, the frame on the left and the words in a column beside it (below). */
-.ob-intro-page { min-height: 100vh; min-height: 100dvh; background: var(--page); color: var(--ink); transition: background-color var(--t-scene) var(--nigi-inout); }
-.ob-intro-page.is-ink { background: var(--ink); color: var(--page); }
-.ob-intro-grid { position: relative; height: 100vh; height: 100dvh; }
-.ob-intro {
-  position: absolute; inset: 0; overflow: hidden; isolation: isolate;
-  background: var(--page); color: var(--ink);
+.ob-stage { position: absolute; inset: 0; }
+/* A shot's drawing on its own page colour (so an outgoing one covers the new one under it). */
+.ob-layer { position: absolute; inset: 0; z-index: 1; }
+.ob-layer.is-snow { background: var(--page); }
+.ob-layer.is-ink { background: var(--ink); }
+.ob-layer.is-prev { z-index: 3; }
+.ob-story.is-still .ob-layer.is-prev { z-index: 0; }
+/* The drawing under a clip is its poster: it holds still. */
+.ob-layer.is-held * { animation-play-state: paused !important; }
+.ob-box, .ob-clipbox {
+  position: absolute; top: 0; height: 100%;
+  width: calc(100cqh * 9 / 16); left: calc(50cqw - 50cqh * 9 / 16);
 }
-.ob-intro.is-ink { background: var(--ink); color: var(--page); }
-.ob-scene { position: absolute; inset: 0; z-index: 0; }
+.ob-box.is-wide, .ob-clipbox.is-wide { width: calc(100cqh * 16 / 9); left: calc(50cqw - 50cqh * 16 / 9); }
 .ob-scene-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; }
-.ob-layer, .ob-lights-under, .ob-lights-out { position: absolute; inset: 0; }
-.ob-lights-under { background: var(--ink); }
-.ob-layer { background: var(--page); }
-.ob-lights-out {
-  background: var(--page);
-  animation: ob-lights-out var(--t-scene) var(--nigi-inout) both;
-  animation-delay: calc(0ms - var(--seek, 0ms));
-}
-@keyframes ob-lights-out { from { clip-path: circle(80% at 50% 41%); } to { clip-path: circle(0% at 50% 41%); } }
-.ob-lights-on {
-  animation: ob-lights-on var(--t-scene) var(--nigi-inout) both;
-  animation-delay: calc(0ms - var(--seek, 0ms));
-}
-@keyframes ob-lights-on { from { clip-path: circle(0% at 67% 23%); } to { clip-path: circle(150% at 67% 23%); } }
 
-.ob-clip {
-  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover;
-  opacity: 0; transition: opacity 120ms linear; pointer-events: none;
+/* The clips: hidden while they preload, shown on their turn. One joining mid-shot fades in over its drawing. */
+.ob-clipbox { z-index: 2; opacity: 0; pointer-events: none; }
+.ob-clipbox.is-on { opacity: 1; }
+.ob-clipbox.is-join { transition: opacity 120ms linear; }
+.ob-clipbox.is-prev { z-index: 3; }
+.ob-clip { display: block; width: 100%; height: 100%; object-fit: fill; }
+/* Where the box meets a band: a static 24px feather on the video's edge, so a 1-2 level drift never shows as a line. */
+@container ob (min-aspect-ratio: 16 / 9) {
+  .ob-clipbox.is-wide .ob-clip { mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 }
-.ob-clip.is-on { opacity: 1; }
-
-/* A tap anywhere on the frame is Next (pointer only; the Next button is its keyboard twin). */
-.ob-next-line { position: absolute; inset: 0; z-index: 2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.ob-storybar {
-  position: absolute; z-index: 4; top: calc(8px + env(safe-area-inset-top)); left: 16px; right: 16px;
-  display: flex; gap: 6px; pointer-events: none;
-}
-.ob-storybar span {
-  position: relative; flex: 1; height: 6px; border-radius: 3px; overflow: hidden;
-  background: #FFFFFF; border: 1px solid var(--stk-line); outline: 1.5px solid #FFFFFF;
-}
-.ob-storybar span.is-done { background: var(--stk-line); }
-.ob-storybar i { position: absolute; inset: 0; background: var(--stk-line); transform-origin: 0 50%; transform: scaleX(0); }
-.ob-storybar i.is-full { transform: none; }
-.ob-storybar i.is-run {
-  animation: ob-bar var(--len) linear both;
-  animation-delay: calc(0ms - var(--seek, 0ms));
-}
-@keyframes ob-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-
-/* The words over the frame (phones, tablets). Taps between the buttons fall through to the frame. */
-.ob-intro-side { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.ob-intro-side button { pointer-events: auto; }
-.ob-intro-top { position: absolute; top: calc(24px + env(safe-area-inset-top)); right: 16px; }
-.ob-skip-i {
-  min-height: 48px; min-width: 48px; padding: 0 20px; border-radius: 24px;
-  background: #FFFFFF; color: var(--stk-line); border: 1.5px solid var(--stk-line);
-  font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; touch-action: manipulation;
-}
-.ob-intro-words {
-  position: absolute; left: 24px; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 24px;
-}
-.ob-next-btn {
-  width: 100%; min-height: 50px; padding: 0 var(--s4); border-radius: 25px; border: 1.5px solid var(--stk-line);
-  background: #FFFFFF; color: var(--stk-line); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
-  touch-action: manipulation;
-}
-/* The fixed ring on the fixed-colour scenes: the accent would fail on some (D98). */
-.ob-intro-page .ob-skip-i:focus-visible, .ob-intro-page .ob-next-btn:focus-visible {
-  outline: 2px solid var(--stk-line); outline-offset: 2px; box-shadow: 0 0 0 6px #FFFFFF;
+@container ob (min-aspect-ratio: 9 / 16) {
+  .ob-clipbox.is-tall .ob-clip { mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 }
 
-/* Captions: big bold app text, no bubble (D108). Every line of the shot is in place from the start,
-   hidden until it's due, so a two-line shot keeps room for both and nothing shifts (D122). */
-.ob-cap {
-  pointer-events: none; text-align: center;
-  font-family: var(--font-head); font-weight: 800; font-size: clamp(28px, 8vw, 40px); line-height: 1.1;
-  letter-spacing: -0.01em;
+/* Lights out and lights on (D122 story moments, r-f-plan §7): a solid disk scaled with transform behind the
+   drawn Nigi (no clip-path). Out closes on Nigi's body, then the layer crossfades (150) into shot 2's first
+   frame; on opens from the bulb, then crossfades into shot 4's. The layer is opaque from the lead's first frame
+   (D180): a fade in over a clip showed two Nigis, the clip's and the drawing's. */
+.ob-lights {
+  position: absolute; inset: 0; z-index: 4;
+  animation: ob-fade-away var(--t-fade) var(--nigi-inout) both;
+  animation-delay: calc(var(--out-at) - var(--seek, 0ms));
 }
-.ob-cap.is-both { font-size: clamp(24px, 6.6vw, 34px); }
-.ob-intro-page.is-snow .ob-cap { color: var(--ink); }
-.ob-intro-page.is-ink .ob-cap { color: var(--page); }
-.ob-intro-page.is-snow .ob-w.is-b { color: var(--primary-bg); }
-/* Each line fades in whole: 520 ms, ease-out with no overshoot, a 6px drift up (D118, the user's). */
-.ob-line { margin: 0 auto; max-width: 16em; text-wrap: balance; visibility: hidden; }
+.ob-lights-fade {
+  position: absolute; inset: 0; overflow: hidden; background: var(--ink);
+}
+.ob-disk {
+  position: absolute; border-radius: 50%; background: var(--page); translate: -50% -50%; will-change: transform;
+  animation: ob-disk-out var(--t-scene) var(--nigi-inout) both; animation-delay: calc(0ms - var(--seek, 0ms));
+}
+.ob-lights.is-on .ob-disk { animation-name: ob-disk-on; }
+/* Mounted during the shot before its lead, hidden and still: the lead's first frame only starts it (D170). */
+.ob-lights.is-armed { opacity: 0; }
+.ob-lights.is-armed, .ob-lights.is-armed * { animation: none !important; }
+@keyframes ob-disk-out { from { transform: scale(1); } to { transform: scale(0); } }
+@keyframes ob-disk-on { from { transform: scale(0); } to { transform: scale(1); } }
+
+/* ---------- Captions (D108, D118, r-f-plan §4) ----------
+   Big app text, no bubble, one size for every line. Ink on Snow and Snow on Ink; bold words in Cobalt on Snow.
+   A group's lines all keep their space from the start, hidden until due, so nothing shifts. */
+.ob-caps { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.ob-group, .ob-end-q {
+  font-family: var(--font-head); font-weight: 800; line-height: 1.12; letter-spacing: -0.01em; text-align: center;
+}
+.ob-group {
+  position: absolute; left: 24px; right: 24px; margin: 0 auto;
+  transition: opacity var(--t-fade) var(--nigi-inout);
+}
+.ob-group.is-tall, .ob-end.is-tall .ob-end-q { font-size: clamp(24px, min(7cqw, 4cqh), 40px); max-width: 20em; }
+.ob-group.is-wide, .ob-end.is-wide .ob-end-q { font-size: clamp(22px, 4.4cqh, 48px); max-width: 30em; }
+.ob-group.is-tall, .ob-end.is-tall { top: 55%; }
+.ob-group.is-wide, .ob-end.is-wide { top: 63%; }
+.ob-group.is-snow { color: var(--ink); }
+.ob-group.is-ink { color: var(--page); }
+.ob-w { font-weight: inherit; }
+.ob-group.is-snow .ob-w { color: var(--primary-bg); }
+.ob-group.is-out { opacity: 0; }
+.ob-line { margin: 0; text-wrap: balance; visibility: hidden; }
 .ob-line.is-in { visibility: visible; animation: ob-line-in var(--t-caption) var(--nigi-out) both; }
 .ob-line + .ob-line { margin-top: .35em; }
 @keyframes ob-line-in { from { opacity: 0; transform: translateY(6px); } }
-/* Next on a settled shot: the captions exit (150) before the next shot. */
-.ob-cap.is-out { opacity: 0; transition: opacity var(--t-fade) var(--nigi-inout); }
 
-/* Back on Goal (D122): shot 5 is already settled; the controls fade in (240) while Nigi travels back. */
-.ob-intro-page.is-return .ob-intro-side, .ob-intro-page.is-return .ob-storybar { animation: ob-in var(--t-step) var(--nigi-out) both; }
-.ob-intro-page.is-return .ob-intro { animation: ob-frame-in var(--t-step) var(--nigi-out) both; }
-@keyframes ob-frame-in { from { border-color: transparent; } }
-.ob-intro-page.is-return .ob-line.is-in { animation: none; }
-.ob-intro-page.is-returning .ob-nigi-g { visibility: hidden; }
-.ob-traveler { position: fixed; z-index: 6; pointer-events: none; transform-origin: 0 0; }
-
-/* Leaving for Goal, as an inert overlay (D122). Skip intro: the whole intro fades (150). Next on shot 5:
-   the clip fades (120) to the drawing, the words, bar and scene fade (150), the frame line (240), and
-   Nigi is already the anchor's Nigi underneath, about to travel. */
-.ob-intro-page.is-leaving { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
-.ob-intro-page.is-leaving-skip { animation: ob-fade-away var(--t-fade) ease-in both; }
-.ob-intro-page.is-leaving-travel { background: transparent; transition: none; }
-.is-leaving-travel .ob-intro { background: transparent; border-color: transparent; transition: border-color 240ms var(--nigi-inout); }
-.is-leaving-travel .ob-clip { opacity: 0; }
-.is-leaving-travel .ob-scene, .is-leaving-travel .ob-intro-side, .is-leaving-travel .ob-storybar { animation: ob-fade-away var(--t-fade) ease-in both; }
-.is-leaving-travel .ob-nigi-g { visibility: hidden; }
-
-/* Framed 9:16 on tablets and wide-but-short windows (D97). The page around it takes the shot's colour,
-   changing with the lights (600). */
-@media (orientation: landscape), (min-width: 701px) and (min-height: 601px) {
-  .ob-intro-page { display: grid; place-items: center; padding: 24px; }
-  .ob-intro-grid { height: min(calc(100vh - 48px), 900px); height: min(calc(100dvh - 48px), 900px); aspect-ratio: 9 / 16; }
-  .ob-intro { border: 1.5px solid var(--stk-line); border-radius: 28px; }
-  /* On the Ink shots the dark line would vanish into the Ink page around it (QA D5). */
-  .ob-intro.is-ink { border-color: #656E7F; }
-  .ob-cap { font-size: clamp(26px, 4.4vh, 40px); }
-  .ob-cap.is-both { font-size: clamp(22px, 3.4vh, 32px); }
+/* ---------- The end (r-f-plan §5) ----------
+   The question where the captions were, the real h1 in Ink; the button 400 ms later, 32px under it, rising 8px. */
+.ob-end {
+  position: absolute; left: 24px; right: 24px; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 32px;
 }
+.ob-end-q { margin: 0; color: var(--ink); text-wrap: balance; animation: ob-line-in var(--t-caption) var(--nigi-out) backwards; }
+.ob-learn { width: 100%; max-width: 22rem; animation: ob-rise 300ms var(--nigi-out) backwards; }
+.ob-end.is-wide .ob-learn { width: auto; min-width: 16rem; }
+/* Turned off at the press, under the rising fill: no dimming flash. */
+.ob-learn[disabled] { opacity: 1; cursor: default; }
+@keyframes ob-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- Controls: Pause/Play (top left), Skip intro (first focus) and Music (top right), one progress bar ----------
+   The sticker pill, shared with the questions' Back, Skip and Music (r-g-plan §2). */
+.ob-pill {
+  min-height: 48px; min-width: 48px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 24px; background: #FFFFFF; color: var(--stk-line); border: 1.5px solid var(--stk-line);
+  font: inherit; font-size: 17px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+  transition: transform var(--t-press) var(--nigi-out), opacity var(--t-fade) var(--nigi-inout);
+}
+.ob-pill svg { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.ob-pill:active { transform: scale(.97); }
+/* The fixed sticker ring: the accent would fail on some frames (D98). */
+.ob-pill:focus-visible { outline: 2px solid var(--stk-line); outline-offset: 2px; box-shadow: 0 0 0 6px #FFFFFF; }
+/* One row at the pill positions: [Pause] ... [Skip intro][Music] (D180). Skip intro comes first in the page (the
+   first focus), so Pause is moved to the left edge here. Music's corner is the same box as in the questions' top
+   bar. Taps between the pills go through to the story. */
+.ob-pills {
+  position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + 28px);
+  left: max(16px, env(safe-area-inset-left) + 8px); right: max(16px, env(safe-area-inset-right) + 8px);
+  display: flex; justify-content: flex-end; gap: 8px; pointer-events: none;
+}
+.ob-pills > * { pointer-events: auto; }
+.ob-pills .ob-pause { order: -1; margin-right: auto; }
+/* Pause/Play keeps the wider label's width; once the button shows it stays in place, hidden. */
+.ob-pause-txt { display: inline-grid; }
+.ob-pause-txt > * { grid-area: 1 / 1; }
+.ob-pause-txt > [aria-hidden] { visibility: hidden; }
+.ob-pause.is-gone { visibility: hidden; }
+/* Music (D179): a note, with sound waves when on and a slash when off. Until it shows, its slot is the same pill,
+   hidden. */
+.ob-pill.is-slot { visibility: hidden; pointer-events: none; }
+.ob-pill .ob-music-ico { width: 22px; height: 18px; }
+.ob-music-ico .ob-mus-line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ob-bar {
+  position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + 12px);
+  left: max(16px, env(safe-area-inset-left) + 8px); right: max(16px, env(safe-area-inset-right) + 8px);
+  height: 6px; border-radius: 3px; overflow: hidden; pointer-events: none;
+  background: #FFFFFF; border: 1px solid var(--stk-line); outline: 1.5px solid #FFFFFF;
+  transition: opacity var(--t-fade) var(--nigi-inout);
+}
+.ob-bar i { position: absolute; inset: 0; background: var(--stk-line); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+.ob-story.is-ended .ob-pill:not(.ob-music), .ob-story.is-ended .ob-bar { opacity: 0; pointer-events: none; }
+/* Pause freezes the drawing, the lights and the captions with the clip and the bar (not the Music pill's fade-in). */
+.ob-story.is-paused *, .ob-story.is-paused *::before, .ob-story.is-paused *::after { animation-play-state: paused !important; }
+.ob-story.is-paused .ob-pill.ob-music { animation-play-state: running !important; }
 
 /* ---------- The drawn scenes: each move once, at its time in the shot ---------- */
 .ob-a {
@@ -175,20 +202,30 @@
 .ob-off { animation-name: ob-off; animation-duration: 1ms; }
 @keyframes ob-on { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ob-off { from { opacity: 1; } to { opacity: 0; } }
-/* The nod-hop (--t-react, D122): a squash, up 6% stretched, a small landing squash. */
+/* The nod-hop: a squash, up 6% stretched, a small landing squash (360 ms). */
 .ob-hop, .ob-hop2, .ob-hop3 { animation-name: ob-nod; animation-duration: 360ms; }
 @keyframes ob-nod {
   0%, 100% { transform: none; } 18% { transform: scale(1.05, .95); }
   50% { transform: translateY(-6%) scale(.98, 1.03); } 78% { transform: scale(1.03, .97); }
 }
-/* Shot 1's wave: 540 ms, two swings, after the nod-hop lands (900 ms in all, once). */
-.ob-on.ob-wave { animation-name: ob-on, ob-wave; animation-duration: 1ms, 540ms; animation-timing-function: linear, var(--nigi-inout); }
+/* Today's wave (D92): two swings, once. */
 @keyframes ob-wave { 0%, 100% { transform: rotate(0); } 25%, 75% { transform: rotate(-3deg); } 50% { transform: rotate(2.5deg); } }
-.ob-fall { animation-name: ob-fall; animation-duration: 2600ms; animation-timing-function: var(--nigi-inout); transform-origin: 50% 50%; }
+/* Shot 1's cards (D178), three nested layers so no keyframe stop halts a card: it rises out from behind Nigi's
+   head into its place (scale .5 to 1, fading in over the first 30%, slowing as it arrives), hovers (a slow drift
+   up), then fades with a small drift up. */
+.ob-float-up { animation-name: ob-float-up; animation-duration: var(--len); animation-timing-function: cubic-bezier(.2, .7, .25, 1); transform-origin: 50% 50%; }
+@keyframes ob-float-up { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.5); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.ob-float-hover { animation-name: ob-float-hover; animation-duration: var(--len); animation-timing-function: linear; }
+@keyframes ob-float-hover { to { transform: translate(var(--hx), var(--hy)); } }
+.ob-float-fade { animation-name: ob-float-fade; animation-duration: var(--len); animation-timing-function: ease-in; transform-origin: 50% 50%; }
+@keyframes ob-float-fade { to { opacity: 0; transform: translateY(-16px); } }
+.ob-fall, .ob-fall-w { animation-name: ob-fall; animation-duration: 2600ms; animation-timing-function: var(--nigi-inout); transform-origin: 50% 50%; }
 @keyframes ob-fall { 0% { opacity: 0; transform: translateY(0) rotate(0); } 15% { opacity: 1; } 70% { opacity: .9; } 100% { opacity: 0; transform: translateY(900px) rotate(18deg); } }
-.ob-cloud-in { animation-name: ob-cloud-in; animation-duration: 500ms; }
-@keyframes ob-cloud-in { from { opacity: 0; transform: translateY(-40px); } }
-/* Shot 3's bulb pop (D113): the cloud swells and is gone, its puffs fly apart and fade, the rain stops. */
+/* Wide: the cards fall towards the captions at 63%, so each fades out (400 ms) before its lower edge reaches y 665,
+   above the glyphs (D170; white on Snow behind the lines read as a smudge). */
+.ob-fall-w { animation-name: ob-fall-w; }
+@keyframes ob-fall-w { 0% { opacity: 0; transform: translateY(0) rotate(0); } 15%, 27.6% { opacity: 1; } 43% { opacity: 0; } 100% { opacity: 0; transform: translateY(900px) rotate(18deg); } }
+/* Shot 3's bulb pop: the cloud swells and is gone, its puffs fly apart and fade, the rain stops. */
 .ob-cloud-burst { animation-name: ob-cloud-burst; animation-duration: 260ms; animation-timing-function: ease-out; transform-origin: 50% 50%; }
 @keyframes ob-cloud-burst { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.25); } }
 .ob-puff { animation-name: ob-puff; animation-duration: 760ms; transform-origin: 50% 50%; }
@@ -199,8 +236,7 @@
 }
 .ob-rain-stop { animation-name: ob-rain-stop; animation-duration: 200ms; }
 @keyframes ob-rain-stop { to { opacity: 0; } }
-/* D122: bounded rain. Each drop falls --n times from --at (+ its own offset) and every cycle ends
-   transparent, so a settled shot shows the cloud with no drops. Nothing here is infinite. */
+/* Bounded rain (D122): each drop falls --n times from --at (+ its own offset) and every cycle ends clear. */
 .ob-drop {
   transform-box: fill-box; animation: ob-drop 700ms linear both;
   animation-iteration-count: var(--n, 0);
@@ -213,145 +249,175 @@
 @keyframes ob-pop { from { opacity: 0; transform: scale(0); } }
 .ob-perk { animation-name: ob-perk; animation-duration: 500ms; animation-timing-function: var(--nigi-back); }
 @keyframes ob-perk { 0% { transform: scaleY(.95); } 50% { transform: scaleY(1.08) translateY(-2%); } 100% { transform: none; } }
-.ob-fade-out { animation-name: ob-fade-out; animation-duration: 800ms; transform-origin: 50% 50%; }
+.ob-fade-out { animation-name: ob-fade-out; animation-duration: var(--len, 800ms); transform-origin: 50% 50%; }
 @keyframes ob-fade-out { to { opacity: 0; transform: scale(.9); } }
-.ob-fly { animation-name: ob-fly; animation-duration: var(--len); animation-timing-function: var(--nigi-inout); transform-origin: 50% 50%; }
-@keyframes ob-fly {
-  0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); }
-  12% { opacity: 1; }
-  45% { transform: translate(var(--ox), var(--oy)) scale(1); }
-  78% { transform: translate(calc(var(--dx) * .4), calc(var(--dy) * .4)) scale(.85); }
-  100% { opacity: 1; transform: none; }
+/* Shot 4's card arcs (r-f-plan §7): three nested layers per card, so no keyframe stop ever halts a card mid-air.
+   X: one move, launch to rest, landing at about half its average speed (D170: no card drifts to a stop).
+   Y: up to the arc's top at 45%, then down to rest, each half with its own curve; a card whose arc top isn't
+   above its rest rises in one eased move instead (tall card 3). Inner: scale .3 to 1 and fade in over the first
+   20%, and turn from r-18deg to r over the whole flight. */
+.ob-arc-x { animation-name: ob-arc-x; animation-duration: var(--len); animation-timing-function: cubic-bezier(.37, 0, .63, .8); }
+@keyframes ob-arc-x { from { transform: translateX(var(--dx)); } to { transform: none; } }
+.ob-arc-y { animation-name: ob-arc-y; animation-duration: var(--len); animation-timing-function: linear; }
+@keyframes ob-arc-y {
+  0% { transform: translateY(var(--dy)); animation-timing-function: cubic-bezier(.33, 1, .68, 1); }
+  45% { transform: translateY(var(--top)); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  100% { transform: none; }
 }
-.ob-stack { animation-name: ob-stack; animation-duration: 900ms; transform-origin: 50% 50%; }
-@keyframes ob-stack { from { transform: translate(var(--dx), var(--dy)); } }
+.ob-arc-rise { animation-name: ob-arc-rise; animation-duration: var(--len); animation-timing-function: cubic-bezier(.25, .4, .6, .8); }
+@keyframes ob-arc-rise { from { transform: translateY(var(--dy)); } to { transform: none; } }
+.ob-arc-in {
+  transform-origin: 50% 50%;
+  animation-name: ob-arc-pop, ob-arc-turn; animation-duration: calc(var(--len) * .2), var(--len);
+  animation-timing-function: var(--nigi-out), cubic-bezier(.37, 0, .63, 1);
+}
+@keyframes ob-arc-pop { from { opacity: 0; scale: .3; } }
+@keyframes ob-arc-turn { from { rotate: -18deg; } }
+/* Shot 5's stack: each card moves and turns together from where it rested in shot 4 (no angle snap at the cut),
+   over its own --len (BEATS.stack). */
+.ob-stack { animation-name: ob-stack; animation-duration: var(--len, 1000ms); animation-timing-function: cubic-bezier(.45, 0, .2, 1); transform-origin: 50% 50%; }
+@keyframes ob-stack { from { transform: translate(var(--dx), var(--dy)) rotate(var(--dr)) scale(var(--ds)); } }
 .ob-cheer { animation-name: ob-cheer; animation-duration: 700ms; }
 @keyframes ob-cheer {
   0% { transform: none; } 15% { transform: scale(1.08, .9); } 45% { transform: translateY(-4%) scale(.96, 1.08); }
   68% { transform: scale(1.04, .94); } 84%, 100% { transform: none; }
 }
 
-/* ---------- Questions and the hold (on the page colour) ----------
-   Phones and portrait tablets: one column of 35rem at most. The top bar, then the anchor row (Nigi and
-   its bubble), then the step's content, with Continue sticky at the bottom. Only the content is re-keyed
-   per step; Nigi and the top bar stay (D122). */
-.ob {
-  min-height: 100vh; min-height: 100dvh; max-width: 35rem; margin: 0 auto; padding: 0 var(--s3);
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr;
-  /* The step's 12px slide-in must never widen the page (clip, not hidden: Continue stays sticky). */
-  overflow-x: clip;
-}
+/* ---------- The finale after Start learning (D109 as changed by D122, D177): the fill rises, Nigi cheers ----------
+   The page fills upwards with the accent (600, a soft settle) while the same Nigi, drawn above it, travels from its
+   anchor to the centre (300 from 300, element.animate) and cheers (700 from 600) with its sparkles. Its own fixed
+   layer; `is-leaving` is the fade into Today. */
+.ob-finale { position: fixed; inset: 0; z-index: 50; }
+.ob-fill { position: absolute; inset: 0; background: var(--primary-bg); animation: ob-fill-up var(--t-scene) var(--fill-ease) both; }
+.ob-fill.is-rising { will-change: transform; }
+@keyframes ob-fill-up { from { transform: translateY(100%); } }
+.ob-fill-stage { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.ob-fill-nigi { position: relative; width: clamp(160px, 28vmin, 280px); aspect-ratio: 1; transform-origin: 0 0; }
+.ob-fill-nigi.is-plain { animation: ob-in 300ms var(--nigi-out) 300ms both; }
+.ob-fill-calm, .ob-fill-cheer { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.ob-fill-calm { animation: ob-off 1ms linear 600ms both; }
+.ob-fill-cheer { animation: ob-cheer var(--t-cheer) var(--nigi-out) 600ms both; }
+.ob-fill-cheer.is-swap { animation: ob-on 1ms linear 600ms both, ob-cheer var(--t-cheer) var(--nigi-out) 600ms both; }
+.ob-fs { position: absolute; width: 16%; height: 16%; animation: ob-pop 420ms var(--nigi-back) both; }
+.ob-fs.f1 { left: -19%; top: 11%; animation-delay: 820ms; }
+.ob-fs.f2 { right: -16%; top: 0; width: 12.5%; height: 12.5%; animation-delay: 880ms; }
+.ob-fs.f3 { right: 11%; top: -19%; width: 11%; height: 11%; animation-delay: 940ms; }
+.ob-fs.f4 { left: 9%; top: -14%; width: 10%; height: 10%; animation-delay: 1000ms; }
+.ob-finale.is-still .ob-fill, .ob-finale.is-still .ob-fill-stage { animation: ob-fade 150ms ease-out both; }
+.ob-finale.is-still .ob-fill-cheer { animation: none; }
+.ob-finale.is-leaving { pointer-events: none; animation: ob-fade-away 250ms ease-in both; }
+.ob-finale.is-leaving .ob-fill, .ob-finale.is-leaving .ob-fill-cheer { animation: none; }
+
+/* ---------- The questions: Goal and Subjects, full screen (D177, r-g-plan §2) ----------
+   The Snow page edge to edge at every size: no frame, no card around the content, no columns. The top bar sits at
+   the story's pill positions; under it, one composition: the anchor (Nigi and its bubble), then the step. Only the
+   step's content is re-keyed per step; Nigi and the top bar stay (D122). Headings use the caption face. */
+/* The step's 12px slide-in must never widen the page (clip, not hidden: the button stays sticky). */
+.ob { min-height: 100%; display: flex; flex-direction: column; overflow-x: clip; }
+/* Above the story while it fades over the questions, so Music, in the same box as the story's, stays at full
+   opacity through the hand-off (D180). Back, the dots and Skip come in (240); after Nigi's travel from 210 ms, once
+   the story has gone (a fade-through), ending as Nigi lands at 450. */
 .ob-top {
-  height: 64px; padding-top: env(safe-area-inset-top); box-sizing: content-box;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  animation: ob-in var(--t-step) var(--nigi-out) both;
+  position: relative; z-index: 3; flex: none;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 28px) max(16px, env(safe-area-inset-right) + 8px) 0 max(16px, env(safe-area-inset-left) + 8px);
 }
-.ob.is-after-travel .ob-top { animation-delay: 150ms; }
-.ob-back { justify-self: start; gap: 4px; text-decoration: none; }
-.ob-back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ob-skip { justify-self: end; min-width: 48px; justify-content: flex-end; }
+.ob-top-l, .ob-dots, .ob-skip-s { animation: ob-in var(--t-step) var(--nigi-out) both; }
+.ob.is-after-travel :is(.ob-top-l, .ob-dots, .ob-skip-s) { animation-delay: 210ms; }
+.ob-top-l { justify-self: start; display: flex; min-height: 48px; }
+.ob-top-r { justify-self: end; display: flex; gap: 8px; }
+.ob-back { padding-left: 14px; gap: 4px; }
+.ob-pill.ob-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* Pop Stepper (D110): the active dot pops and stretches into a short bar (300 ms, D122). */
-.ob-dots { display: flex; gap: 0; justify-self: center; }
+.ob-dots { display: flex; justify-self: center; }
 .ob-dots span { width: 32px; height: 8px; display: grid; place-items: center; }
 .ob-dots span::before {
   content: ""; width: 8px; height: 8px; border-radius: 4px; background: var(--rule);
-  transition: transform 300ms var(--nigi-back), background-color 200ms linear;
+  transition: transform 300ms var(--nigi-back);
 }
 .ob-dots span.is-done::before { background: var(--progress); }
 .ob-dots span.is-on::before { background: var(--progress); transform: scaleX(2.75); animation: ob-dot-pop 300ms var(--nigi-back) both; }
 @keyframes ob-dot-pop { 0% { transform: scale(1); } 45% { transform: scale(1.6, 1.6); } 100% { transform: scaleX(2.75); } }
 
-/* The step's content enters (240) with a 12px shift: from the right going forward, from the left on
-   Back. The old content is gone at once. After the intro's travel it waits 150 ms for the intro to clear. */
-.ob-step { display: flex; flex-direction: column; min-width: 0; animation: ob-step-in var(--t-step) var(--nigi-out) both; }
+/* Phones, portrait tablets and short landscape windows: one column, the button sticky at the bottom. */
+.ob-comp { flex: 1; display: flex; flex-direction: column; width: min(100% - 48px, 36rem); margin: 0 auto; }
+.ob-step { flex: 1; display: flex; flex-direction: column; min-width: 0; animation: ob-step-in var(--t-step) var(--nigi-out) both; }
 .ob-step.is-back { animation-name: ob-step-back; }
-.ob-step.is-late { animation-delay: 150ms; }
+.ob-step.is-late { animation-delay: 210ms; }
 @keyframes ob-step-in { from { opacity: 0; transform: translateX(12px); } }
 @keyframes ob-step-back { from { opacity: 0; transform: translateX(-12px); } }
-
-.ob-main { flex: 1; display: flex; flex-direction: column; padding: 0 0 var(--s4); }
-.ob h1 { font-family: var(--font-head); font-size: 30px; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; }
-.ob-body { margin-top: var(--s1); font-size: 17px; color: var(--ink-2); max-width: 34ch; text-wrap: pretty; }
-.ob-foot { padding: var(--s2) 0 calc(var(--s3) + env(safe-area-inset-bottom)); }
-.ob-foot.is-sticky, .is-goal .ob-foot {
-  position: sticky; bottom: 0; z-index: 3; margin: 0 calc(-1 * var(--s3)); padding-inline: var(--s3);
-  background: var(--page); border-top: 1px solid var(--rule);
+.ob-main { flex: 1; display: flex; flex-direction: column; padding-bottom: var(--s4); }
+.ob h1 {
+  font-family: var(--font-head); font-weight: 800; color: var(--ink); font-size: clamp(28px, 7.5vw, 36px);
+  line-height: 1.12; letter-spacing: -0.01em; text-align: center; text-wrap: balance;
 }
-html:has(.ob-foot.is-sticky), html:has(.is-goal .ob-foot) { scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom)); }
-/* The keyboard is up on Subjects (D122): Continue stops being sticky and sits after the add row, so it
-   doesn't cover the field; the add row keeps 16px clear of the keyboard. */
-.ob-step:has(#ob-other:focus) .ob-foot.is-sticky { position: static; border-top: 0; }
-.ob-add { scroll-margin-bottom: 16px; }
+.ob-body { margin: var(--s1) auto 0; font-size: 17px; color: var(--ink-2); text-align: center; max-width: 34ch; text-wrap: pretty; }
 
-/* ---------- The anchor: one Nigi for Goal, Subjects and Hold (D122) ---------- */
-.ob-anchor { display: flex; align-items: flex-start; gap: var(--s2); margin-bottom: var(--s3); }
-/* The box Nigi travels with (FLIP from its top left), its landing, then its moves. */
-.ob-nigi { position: relative; flex: none; width: 88px; height: 88px; transform-origin: 0 0; }
+/* The anchor (D122): Nigi (96px) and its bubble beside it, the pair centred. The bubble keeps one width, so Nigi
+   never moves when the line changes. Nigi sits above the story while it fades (its travel starts on the end frame). */
+.ob-anchor { display: flex; justify-content: center; align-items: flex-start; gap: var(--s2); margin: var(--s3) 0; }
+.ob-nigi { position: relative; z-index: 3; flex: none; width: 96px; height: 96px; transform-origin: 0 0; }
 .ob-nigi-land { width: 100%; height: 100%; transform-origin: 50% 100%; }
-.ob-nigi-body { width: 100%; height: 100%; transform-origin: 50% 100%; transition: transform 250ms var(--nigi-back); }
-.ob-nigi-body.is-hop { animation: ob-react var(--t-react) var(--nigi-out) both; }
-.ob-nigi-body.is-cheer { animation: ob-cheer var(--t-cheer) var(--nigi-out) both; }
-@keyframes ob-react {
-  0%, 100% { transform: none; } 18% { transform: scale(1.05, .95); }
-  50% { transform: translateY(-6%) scale(.98, 1.03); } 78% { transform: scale(1.03, .97); }
-}
-.ob-nigi.is-crouch .ob-nigi-body { transform: scale(1.05, .9); transition: transform 1500ms var(--nigi-inout); }
+.ob-nigi-body { width: 100%; height: 100%; transform-origin: 50% 100%; }
+.ob-nigi-body.is-hop { animation: ob-nod var(--t-react) var(--nigi-out) both; }
 .ob.is-filling .ob-anchor .ob-nigi { visibility: hidden; }
-.ob-nigi-sparks { position: absolute; inset: 0; pointer-events: none; }
-.ob-sp { position: absolute; width: 22px; height: 22px; animation: ob-pop 420ms var(--nigi-back) both; }
-.ob-sp.s1 { left: -16px; top: 8px; }
-.ob-sp.s2 { right: -14px; top: -4px; width: 16px; height: 16px; animation-delay: 60ms; }
-.ob-sp.s3 { right: 22px; top: -20px; width: 14px; height: 14px; animation-delay: 120ms; }
-
-.ob-bubble {
-  position: relative; flex: 1; margin-top: 6px; background: var(--surface); border: 1px solid var(--rule);
-  border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.35; color: var(--ink);
-  min-height: calc(2 * 1.35em + 22px); display: flex; align-items: center; max-width: 34ch;
-  transition: opacity var(--t-fade, 150ms) var(--nigi-inout), visibility 0s;
-}
-@media (max-width: 359px) { .ob-anchor .ob-bubble { min-height: calc(3 * 1.35em + 22px); } }
-.ob-bubble::before {
-  content: ""; position: absolute; width: 12px; height: 12px; background: var(--surface);
-  border-left: 1px solid var(--rule); border-top: 1px solid var(--rule);
-  left: -7px; top: 22px; transform: rotate(-45deg);
-}
-/* The question card takes over: the bubble fades (150). After the intro's travel it appears at 450 (200). */
-.ob-bubble.is-gone { opacity: 0; visibility: hidden; transition: opacity var(--t-fade, 150ms) var(--nigi-inout), visibility 0s var(--t-fade, 150ms); }
+.ob-anchor .ob-bubble { flex: 0 1 auto; width: min(30ch, 100% - 96px - var(--s2)); max-width: none; margin-top: 14px; }
+/* After the travel the bubble comes at 450 ms (200). A new line crossfades in (120) inside the same bubble. */
 .ob-bubble.is-late { animation: ob-in 200ms var(--nigi-out) 450ms both; }
-/* A new line crossfades in (120) inside the same bubble; a line alone never moves Nigi. */
 .ob-say { animation: ob-in 120ms var(--nigi-out) both; }
 
-/* Goal: a Frequency Selector feel (D110). The highlight slides (220); the number ticks (240). */
-.ob-readout { margin-top: var(--s3); font-family: var(--font-head); font-weight: 700; line-height: 1; display: flex; align-items: baseline; }
+/* The button: sticky at the bottom, its page-coloured band the window's full width. */
+.ob-foot { position: sticky; bottom: 0; z-index: 2; padding: var(--s2) 0 calc(var(--s3) + env(safe-area-inset-bottom)); }
+.ob-foot::before {
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; translate: -50% 0;
+  background: var(--page); border-top: 1px solid var(--rule);
+}
+.ob-root:has(.ob-foot) { scroll-padding-bottom: calc(98px + env(safe-area-inset-bottom)); }
+.ob-root:has(.ob-foot.is-last) { scroll-padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+/* The keyboard is up on Subjects (D122): the button stops being sticky and sits after the add row (relative, so its
+   band stays its own size and never covers the add row). */
+.ob-step:has(#ob-other:focus) .ob-foot { position: relative; }
+.ob-step:has(#ob-other:focus) .ob-foot::before { border-top: 0; }
+.ob-add { scroll-margin-bottom: 16px; }
+.ob-save-err { min-height: 1.4em; margin-top: var(--s1); font-size: 15px; font-weight: 600; color: var(--error); text-align: center; }
+
+/* Goal: a Frequency Selector feel (D110). White sticker rows; the highlight slides under the text (220) and the
+   number ticks (240). The checked row also takes the filled radio mark (never colour alone). */
+.ob-readout {
+  margin: var(--s3) auto 0; display: flex; align-items: baseline; justify-content: center;
+  font-family: var(--font-head); font-weight: 800; line-height: 1; color: var(--ink);
+}
 .ob-roll { font-size: 48px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .ob-readout-unit { font-size: 20px; font-weight: 600; margin-left: 8px; }
-.ob-goals { position: relative; margin-top: var(--s2); display: grid; gap: 4px; }
+.ob-goals { position: relative; isolation: isolate; margin-top: var(--s3); display: grid; gap: 8px; }
 .ob-goal-hl {
-  position: absolute; left: 0; right: 0; top: 0; height: 64px; border-radius: 14px; background: var(--hl-done);
+  position: absolute; left: 0; top: 0; z-index: 1; border-radius: 20px; background: var(--hl-done);
   transition: transform 220ms var(--nigi-out); pointer-events: none;
 }
 .ob-goal {
   position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; column-gap: var(--s2);
-  min-height: 64px; padding: 8px 12px; border-radius: 14px; cursor: pointer;
+  min-height: 64px; padding: 8px 16px; border-radius: 20px; background: #FFFFFF; color: var(--ink); cursor: pointer; text-align: left;
 }
-.ob-goal input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.ob-radio { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink-2); display: grid; place-items: center; pointer-events: none; }
+.ob-goal::after { content: ""; position: absolute; inset: 0; z-index: 2; border: 1.5px solid var(--ink); border-radius: inherit; pointer-events: none; }
+.ob-goal input { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ob-radio, .ob-goal-text { position: relative; z-index: 2; pointer-events: none; }
+.ob-radio { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink-2); display: grid; place-items: center; }
 .ob-goal:has(input:checked) .ob-radio { border-color: var(--mark-ink); }
 .ob-goal:has(input:checked) .ob-radio::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--mark-ink); }
-.ob-goal-text { display: grid; pointer-events: none; }
+.ob-goal-text { display: grid; }
 .ob-xp { font-family: var(--font-head); font-size: 20px; font-weight: 600; line-height: 1.2; }
 .ob-eg { font-size: 15px; color: var(--ink-2); }
 .ob-goal:has(input:checked) .ob-xp { font-weight: 700; color: var(--mark-ink); }
 .ob-goal:has(input:checked) .ob-eg { color: var(--mark-ink); }
 .ob-goal:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ob-note { margin-top: var(--s2); font-size: 15px; color: var(--ink-2); }
+.ob-note { margin-top: var(--s2); font-size: 15px; color: var(--ink-2); text-align: center; }
 
-/* Subjects: chips that burst into Nigi's sparkles when picked (D110; 480 ms, D122). */
-.ob-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s3); }
+/* Subjects: white sticker chips that burst into Nigi's sparkles when picked (D110; 480 ms, D122). */
+.ob-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: var(--s3); }
 .ob-chip-wrap { position: relative; display: inline-flex; max-width: 100%; }
 .ob-chip {
   min-height: 48px; max-width: 100%; padding: 8px 16px; border-radius: 24px; border: 1.5px solid var(--ink);
-  background: transparent; color: var(--ink); font: inherit; font-size: 17px; line-height: 1.25; text-align: left;
+  background: #FFFFFF; color: var(--ink); font: inherit; font-size: 17px; line-height: 1.25; text-align: left;
   overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; touch-action: manipulation;
 }
 .ob-chip .chip-check { display: none; stroke: currentColor; flex: none; }
@@ -375,182 +441,105 @@ html:has(.ob-foot.is-sticky), html:has(.is-goal .ob-foot) { scroll-padding-botto
 .ob-add { margin-top: var(--s3); }
 .ob-add label { display: block; font-size: 15px; font-weight: 600; margin-bottom: var(--s1); }
 .ob-add-row { display: flex; gap: var(--s1); }
-.ob-add-row .input { flex: 1; min-width: 0; min-height: 50px; }
-.ob-add-row .btn-secondary { flex: none; }
+.ob-add-row .input { flex: 1; min-width: 0; min-height: 50px; background: #FFFFFF; }
+.ob-add-row .btn-secondary { flex: none; background: #FFFFFF; }
 .ob-add-row [aria-disabled="true"] { border-color: var(--ink-2); color: var(--ink-2); }
 .ob-helper { margin-top: var(--s1); min-height: 1.35em; }
 
-/* The hold finale: the button (and later the question card) centred under the anchor row. */
-.ob-main.is-hold { align-items: center; justify-content: center; text-align: center; }
-/* --hold-d: the hold button's square (its ring and the room it grows into), smaller on short screens. */
-.ob-root { --hold-d: 250px; }
-.ob-hold-area { display: flex; flex-direction: column; align-items: center; width: 100%; min-height: calc(250px + 1.4em + 56px); }
-.ob-hold-wrap { width: var(--hold-d); height: var(--hold-d); margin: 0 auto; display: grid; place-items: center; }
-.ob-hold-unit { position: relative; width: 172px; height: 172px; transform-origin: 50% 50%; }
-.ob-hold-unit.is-draining { transition: transform 250ms var(--nigi-back); }
-.ob-hold-unit.is-draining .ob-ring-fill { transition: stroke-dashoffset 250ms var(--nigi-out); }
-.ob-hold-unit > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-.ob-ring-track { fill: none; stroke: var(--rule); stroke-width: 4; }
-.ob-ring-fill { fill: none; stroke: var(--progress); stroke-width: 4; stroke-linecap: round; }
-.ob-hold-btn {
-  position: absolute; inset: 14px; border-radius: 50%; border: 0; cursor: pointer;
-  background: var(--primary-bg); color: var(--primary-fg);
-  font-family: var(--font-head); font-size: 20px; font-weight: 700;
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.ob-hold-btn:active { background: var(--primary-press); }
-.ob-hold-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 22px; }
-.ob-hold-help { min-height: 1.4em; font-size: 15px; color: var(--ink-2); margin-top: var(--s1); }
-.ob-tap-instead { margin: 4px 0 0; justify-content: center; }
+/* Press feedback (D122): 120 ms, a .97 press. */
+.ob-root .ob-chip { transition: transform var(--t-press) var(--nigi-out); }
+.ob-root .ob-chip:active { transform: scale(.97); }
 
-/* Morphing Button feel (D110): the hold button opens out into the question card (300 ms, D122). */
-.ob-qcard {
-  width: 100%; max-width: 26rem; min-height: 250px; margin-top: var(--s1);
-  display: flex; flex-direction: column; justify-content: center; gap: var(--s3);
-  background: var(--surface); border: 1px solid var(--rule); border-radius: 24px; padding: var(--s4) var(--s3) var(--s2);
-  animation: ob-morph 300ms var(--nigi-out) both;
-}
-.ob-qcard h1 { font-size: 26px; }
-@keyframes ob-morph {
-  from { clip-path: circle(72px at 50% 50%); transform: scale(.96); }
-  to { clip-path: circle(100% at 50% 50%); transform: none; }
-}
-.ob-qcard.is-still { animation: ob-fade 150ms ease-out both; }
-.ob-save-err { min-height: 1.4em; font-size: 15px; font-weight: 600; color: var(--error); text-align: center; }
-
-/* The finale fill (D109, D122): the page fills upwards with the accent (600) while the same Nigi, drawn
-   above it, travels to the centre at 160px (300 from 300), then cheers (700 from 600). Its own layer. */
-.ob-finale { position: fixed; inset: 0; z-index: 50; }
-.ob-fill { position: absolute; inset: 0; background: var(--primary-bg); animation: ob-fill-up var(--t-scene) var(--nigi-out) both; }
-@keyframes ob-fill-up { from { transform: translateY(100%); } }
-.ob-fill-stage { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.ob-fill-nigi { position: relative; width: 160px; height: 160px; transform-origin: 0 0; }
-.ob-fill-nigi.is-plain { animation: ob-in var(--t-travel) var(--nigi-out) 300ms both; }
-.ob-fill-cheer { width: 100%; height: 100%; transform-origin: 50% 100%; animation: ob-cheer var(--t-cheer) var(--nigi-out) 600ms both; }
-.ob-fs { position: absolute; width: 26px; height: 26px; animation: ob-pop 420ms var(--nigi-back) both; }
-.ob-fs.f1 { left: -30px; top: 18px; animation-delay: 820ms; }
-.ob-fs.f2 { right: -26px; top: 0; width: 20px; height: 20px; animation-delay: 880ms; }
-.ob-fs.f3 { right: 18px; top: -30px; width: 18px; height: 18px; animation-delay: 940ms; }
-.ob-fs.f4 { left: 14px; top: -22px; width: 16px; height: 16px; animation-delay: 1000ms; }
-.ob-finale.is-still .ob-fill, .ob-finale.is-still .ob-fill-stage { animation: ob-fade 150ms ease-out both; }
-.ob-finale.is-still .ob-fill-cheer { animation: none; }
-.ob-finale.is-leaving { pointer-events: none; animation: ob-fade-away 250ms ease-in both; }
-.ob-finale.is-leaving .ob-fill, .ob-finale.is-leaving .ob-fill-cheer { animation: none; }
-
-@media (max-height: 700px) {
-  .ob-root { --hold-d: 230px; }
-  .ob-hold-area { min-height: calc(230px + 1.4em + 56px); }
-  .ob-anchor .ob-nigi { width: 64px; height: 64px; }
-  .ob h1 { font-size: 26px; }
-  .ob-goal { min-height: 56px; }
-  /* The big readout repeats the picked row; on a short screen all four rows come first (D116). */
+/* Short windows: a smaller Nigi, and no readout (it repeats the picked row; all four rows come first, D116). */
+@media (max-height: 699.98px) {
+  .ob-nigi { width: 64px; height: 64px; }
+  .ob-anchor .ob-bubble { width: min(30ch, 100% - 64px - var(--s2)); margin-top: 2px; }
   .ob-readout { display: none; }
+  .ob-goal { min-height: 56px; }
 }
-
-/* A small phone (320x568): the four goal rows fit above the sticky Continue without scrolling. */
 @media (max-height: 600px) {
-  .ob-anchor { margin-bottom: var(--s2); }
-  .ob-anchor .ob-bubble { min-height: calc(2 * 1.35em + 22px); }
-  .ob h1 { font-size: 24px; }
+  .ob-anchor { margin: var(--s2) 0; }
+  .ob h1 { font-size: 26px; }
   .ob-body { font-size: 15px; }
-  .ob-goals { gap: 2px; }
+  .ob-goals { gap: 4px; }
   .ob-goal { min-height: 52px; padding-block: 4px; }
   .ob-foot { padding-top: var(--s1); padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom)); }
 }
+/* Phones in portrait (under 32em): Music is icon-only, its name stays "Music". With its word it needs about 410px
+   beside Pause and Skip intro, and 512px beside Back, the dots and Skip with the dots still centred. */
+@media (max-width: 31.99em) {
+  .ob-pill.ob-music { width: 48px; padding: 0; }
+  .ob-music .ob-music-txt { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Under 360px wide: tighter pills and 24px dot cells, so nothing in the top bars overlaps at 320; a 3-line bubble. */
+@media (max-width: 359.98px) {
+  .ob-pill { padding: 0 14px; }
+  .ob-dots span { width: 24px; }
+  .ob-anchor .ob-bubble { min-height: calc(3 * 1.35em + 22px); }
+}
 
-/* ---------- Two columns: from 64em, and on a landscape phone (D122; amends D49 for onboarding) ----------
-   The intro and the questions share one grid: the stage (the intro frame's box) on the left, the content
-   (34rem at most) on the right. The frame and Goal's stage are the same box, so Nigi barely moves when the
-   frame dissolves around it: 57.4% of the stage's width, its top at 20% of the height, centred. */
-@media (min-width: 64em), (orientation: landscape) and (max-height: 500px) {
-  .ob-root {
-    --frame-h: min(100dvh - 96px, 760px, min(30vw, 27rem) * 16 / 9);
-    --stage-w: calc(var(--frame-h) * 9 / 16);
-    --ob-gap: clamp(3rem, 6vw, 6rem);
-    --ob-pad: max(24px, (100dvh - var(--frame-h)) / 2);
-  }
-  .ob-intro-page { display: block; padding: 0; }
-  .ob-intro-grid, .ob {
-    display: grid; grid-template-columns: var(--stage-w) minmax(0, 34rem); column-gap: var(--ob-gap);
-    justify-content: center; align-content: start;
-    height: auto; aspect-ratio: auto; max-width: none; min-height: 100vh; min-height: 100dvh; margin: 0;
-    padding: var(--ob-pad) 24px;
-  }
-
-  /* The intro: the frame in the stage, the words in the column; the page keeps the shot's colour. */
-  .ob-intro { position: relative; inset: auto; width: var(--stage-w); height: var(--frame-h); grid-column: 1; grid-row: 1; border: 1.5px solid var(--stk-line); border-radius: 28px; }
-  .ob-intro.is-ink { border-color: #656E7F; }
-  .ob-intro-side { position: static; grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: var(--frame-h); pointer-events: auto; }
-  .ob-intro-top { position: static; height: 64px; display: flex; align-items: center; justify-content: flex-end; }
-  .ob-intro-words { position: static; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 32px; padding-bottom: 64px; }
-  .ob-cap, .ob-cap.is-both { text-align: left; font-size: clamp(30px, 2.6vw, 44px); }
-  .ob-line { margin: 0; max-width: 15em; }
-  .ob-next-btn { width: auto; min-width: 10rem; }
-  /* Skip intro: a text button in the page's colour, where Goal's Skip is. */
-  .ob-skip-i {
-    min-width: 48px; padding: 0 var(--s1); margin-right: calc(-1 * var(--s1)); border: 0; border-radius: 8px;
-    background: none; color: currentColor;
-    text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px;
-  }
-  .ob-intro-page .ob-skip-i:focus-visible { box-shadow: 0 0 0 6px #FFFFFF; }
-
-  /* The questions: the stage keeps Nigi; no sticky footer; the button in flow, 32px after the content. */
-  .ob { grid-template-rows: auto 1fr; }
-  .ob-top { grid-column: 2; grid-row: 1; padding-top: 0; }
-  .ob-anchor {
-    grid-column: 1; grid-row: 1 / span 2; align-self: start; position: sticky; top: var(--ob-pad);
-    display: block; width: var(--stage-w); height: var(--frame-h); margin: 0;
-  }
-  .ob-anchor .ob-nigi { position: absolute; left: 21.3%; top: 20%; width: 57.4%; height: auto; aspect-ratio: 1; }
-  .ob-anchor .ob-bubble {
-    position: absolute; left: 6%; right: 6%; top: calc(var(--frame-h) * .2 + var(--stage-w) * .574 * .94 + 8px);
-    margin: 0; max-width: none; min-height: 0; justify-content: center; text-align: center; font-size: 17px;
-  }
-  .ob-anchor .ob-bubble::before { left: calc(50% - 6px); top: -7px; transform: rotate(45deg); }
-  .ob-step { grid-column: 2; grid-row: 2; }
-  .ob-main { flex: none; padding: var(--s3) 0 0; }
-  .ob-foot, .ob-foot.is-sticky, .is-goal .ob-foot { position: static; margin: 0; padding: 32px 0 var(--s4); background: none; border: 0; }
+/* Laptops (from 56em wide and 34em tall): one centred composition, vertically centred under the top bar when it
+   fits (otherwise top-aligned, and it scrolls); four goal tiles in one row; the button static, centred. */
+@media (min-width: 56em) and (min-height: 34em) {
+  .ob-comp { flex: none; width: min(100% - 48px, 56rem); margin: auto; padding: var(--s3) 0 var(--s5); }
+  .ob-step { flex: none; }
+  .ob-main { flex: none; padding-bottom: 0; }
+  .ob-anchor { align-items: center; gap: var(--s3); margin: 0 0 var(--s3); }
+  .ob-nigi { width: clamp(120px, 20dvh, 200px); height: clamp(120px, 20dvh, 200px); }
+  .ob-anchor .ob-bubble { width: 34ch; margin-top: 0; font-size: 17px; }
+  .ob h1 { font-size: clamp(36px, 5dvh, 56px); }
+  .ob-body { max-width: 40ch; text-wrap: balance; }
+  .ob-readout { display: none; }
+  .ob-goals { grid-template-columns: repeat(4, minmax(10rem, 1fr)); gap: 16px; width: 100%; max-width: 52rem; margin: var(--s4) auto 0; }
+  .ob-goal { grid-template-columns: 1fr; align-content: start; justify-items: start; row-gap: 4px; min-height: 0; padding: 16px 18px 20px; }
+  .ob-goal .ob-radio { margin-bottom: var(--s1); }
+  .ob-xp { font-size: 17px; }
+  /* Under the heading's size, so the heading leads (UI O1). */
+  .ob-xp-n { display: block; font-size: clamp(36px, 4.5dvh, 48px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+  .ob-xp-u { display: block; margin-top: 4px; font-family: var(--font-body); font-size: 17px; font-weight: 600; }
+  .ob-eg { text-wrap: balance; }
+  .ob-goal:has(input:checked) .ob-xp-n { font-weight: 800; }
+  .ob-note { margin-top: var(--s3); }
+  .ob-chips { max-width: 52rem; margin-inline: auto; }
+  .ob-add { width: 100%; max-width: 28rem; margin-inline: auto; }
+  .ob-foot, .ob-step:has(#ob-other:focus) .ob-foot { position: static; padding: 40px 0 0; display: flex; flex-direction: column; align-items: center; }
+  .ob-foot::before { content: none; }
   .ob-foot .btn-primary { width: auto; min-width: 16rem; }
-  html:has(.ob-foot.is-sticky), html:has(.is-goal .ob-foot) { scroll-padding-bottom: 0; }
-  /* UI-CRIT-12: the hold button, and the question card that opens out of it, sit level with Nigi's
-     drawn middle: 20% down the stage, plus 38.2% of its width (the drawing's middle is two thirds down
-     Nigi's 57.4% box), less the top bar (64px) and half the button's square. */
-  .ob-main.is-hold { padding-top: max(0px, var(--frame-h) * .2 + var(--stage-w) * .382 - 64px - var(--hold-d) / 2); }
-}
-/* A landscape phone: the stage is the full height less 48px (about 192px wide), Nigi about 110px. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .ob-root { --frame-h: calc(100dvh - 48px); --ob-gap: 40px; --ob-pad: 24px; }
-  .ob-cap, .ob-cap.is-both { font-size: 26px; }
-  .ob-intro-words { padding-bottom: 24px; gap: 20px; }
-  .ob-anchor .ob-bubble { font-size: 15px; }
-  .ob h1 { font-size: 24px; }
-  .ob-main { padding-top: var(--s1); }
-  .ob-foot, .ob-foot.is-sticky, .is-goal .ob-foot { padding-top: var(--s3); }
-  .ob-root { --hold-d: 190px; }
-  .ob-hold-area { min-height: calc(190px + 1.4em + 52px); }
-  .ob-hold-unit { width: 140px; height: 140px; }
-  .ob-hold-btn { inset: 10px; font-size: 18px; }
-  .ob-hold-btn:focus-visible { outline-offset: 16px; }
-  .ob-qcard { min-height: 0; margin-top: 0; padding: var(--s3) var(--s3) var(--s1); gap: var(--s2); }
-  .ob-qcard h1 { font-size: 22px; }
-  .ob-main.is-hold { padding-top: var(--s1); }
-  @keyframes ob-morph {
-    from { clip-path: circle(60px at 50% 50%); transform: scale(.96); }
-    to { clip-path: circle(100% at 50% 50%); transform: none; }
-  }
+  .ob-root:has(.ob-foot), .ob-root:has(.ob-foot.is-last) { scroll-padding-bottom: 0; }
 }
 
-/* Reduced motion: no clips, keyframes, travel or transforms. Each shot is its settled still, Nigi waits
-   at the anchor, and every change is a 150 ms crossfade; the hold ring still fills (it isn't CSS). */
+/* Reduced motion (r-f-plan §8, r-g-plan §3): no clips, keyframes, travel, slides, hops, bursts or ticking. Each shot is
+   its still, and every change is a 150 ms crossfade: the stills, the captions, the end's heading and button together,
+   the story leaving, the questions arriving (all but Music, which stays), each step, Nigi's lines, the fill. From the
+   story, the questions come in once it has gone: out, then in, never both at once (D180). */
 @media (prefers-reduced-motion: reduce) {
   .ob-root *, .ob-root *::before, .ob-root *::after, .ob-finale, .ob-finale *, .today-nigi * { animation: none !important; transition: none !important; }
-  .ob-root .ob-fade, .ob-root .ob-step, .ob-root .ob-top, .ob-root .ob-anchor, .ob-root .ob-qcard.is-still,
+  .ob-root .ob-fade, .ob-root .ob-end, .ob-root .ob-comp, .ob-root .ob-top-l, .ob-root .ob-dots, .ob-root .ob-skip-s,
+  .ob-root .ob-step, .ob-root .ob-say,
   .ob-finale.is-still .ob-fill, .ob-finale.is-still .ob-fill-stage {
     animation: ob-fade 150ms ease-out both !important;
   }
-  .ob-root .ob-intro-page.is-leaving, .ob-finale.is-leaving { animation: ob-fade-away 150ms ease-in both !important; }
-  .ob-dots span.is-on::before { transform: scaleX(2.75); }
+  .ob-root .ob.is-after-story :is(.ob-comp, .ob-top-l, .ob-dots, .ob-skip-s) { animation-delay: 150ms !important; }
+  .ob-root .ob-group { transition: opacity 150ms ease-out !important; }
+  .ob-root .ob-story.is-out-travel, .ob-root .ob-story.is-out-skip { animation: ob-fade-away 150ms ease-in both !important; }
+  .ob-root.is-leaving, .ob-finale.is-leaving { animation: ob-fade-away 150ms ease-in both !important; }
+}
+
+/* ---------- Nigi's bubble and sparkles, shared with Done and Add card ---------- */
+.ob-sp { position: absolute; width: 22px; height: 22px; animation: ob-pop 420ms var(--nigi-back) both; }
+.ob-sp.s1 { left: -16px; top: 8px; }
+.ob-sp.s2 { right: -14px; top: -4px; width: 16px; height: 16px; animation-delay: 60ms; }
+.ob-sp.s3 { right: 22px; top: -20px; width: 14px; height: 14px; animation-delay: 120ms; }
+.ob-bubble {
+  position: relative; flex: 1; margin-top: 6px; background: var(--surface); border: 1px solid var(--rule);
+  border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.35; color: var(--ink);
+  min-height: calc(2 * 1.35em + 22px); display: flex; align-items: center; max-width: 34ch;
+  transition: opacity var(--t-fade, 150ms) var(--nigi-inout), visibility 0s;
+}
+.ob-bubble::before {
+  content: ""; position: absolute; width: 12px; height: 12px; background: var(--surface);
+  border-left: 1px solid var(--rule); border-top: 1px solid var(--rule);
+  left: -7px; top: 22px; transform: rotate(-45deg);
 }
 
 /* ---------- Nigi in the app: Today's goal ring (D89, D92) ---------- */

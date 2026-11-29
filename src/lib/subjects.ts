@@ -1,5 +1,5 @@
-// Subjects (D90, D91): name ideas for decks, picked in onboarding. They never make a deck.
-// At most 12, each trimmed and 1 to 40 characters, unique ignoring case.
+// Subjects (D90, D91): name ideas for decks, picked on onboarding's Subjects step (back in R-G, D177) and offered as
+// chips on New deck. They never make a deck. At most 12, each trimmed and 1 to 40 characters, unique ignoring case.
 
 export const MAX_SUBJECTS = 12;
 export const MAX_SUBJECT_LENGTH = 40;

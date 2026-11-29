@@ -47,8 +47,8 @@
 //                               with 2 new ones set aside ("30 of 33 studied, 2 set aside", #/deck/hist,
 //                               the fit note on #/deck/hist/test and on Today's Tests tile).
 //   ?seed=ra-continue#/         Biology 20 new cards and a Biology session that began up to 10 minutes ago
-//                               with 8 of them rated Good, plus Chemistry 2: "Continue Biology",
-//                               "8 reviewed so far. 12 left, about 4 minutes." (T1).
+//                               with 8 of them rated Good, plus Chemistry 2: "Continue Biology", "12 cards left",
+//                               "8 reviewed so far. About 4 minutes." (T1; R-H §5.2's words).
 //   ?seed=ra-continue-all#/     the same session started from Today (all decks): "Continue review" (T2).
 //   ?seed=ra-continue-long#/    as ra-continue, the deck named "AP Biology unit 4: cellular respiration"
 //                               (T1 at 320: only the name truncates).
@@ -153,6 +153,23 @@
 //   ?seed=rc3-draft0#/deck/bio/add  a Basic draft ("Mitochondria make ATP"): Make blank with nothing selected shows
 //                               the key's line.
 //   ?seed=rc3-bad#/deck/bio/add a draft with an unclosed blank: Save card shows "Not saved: a blank isn't closed…".
+// R-H every screen leads to the next step (B-H1, mockups/r-h-plan.md §5):
+//   ?seed=rh-add#/deck/bio/add  Biology with no cards: save three cards and "Review 3 cards" shows beside "Saved." (§5.1)
+//   ?seed=rh-add-long#/deck/bio/add  the same deck with an 80-character name (the saved line wraps at 360px, 390×470)
+//   ?seed=rh-continue-wait#/    a Biology session that began 10 minutes ago: 2 cards rated Good, 1 rated Again 30 s ago
+//                               (back in 30 s) and 1 new card left, plus Chemistry's 2 new cards: "Continue Biology",
+//                               "2 cards left", "3 reviewed so far. Under a minute, with a short wait." (§5.2)
+//   ?seed=rh-continue-waitonly#/  the same session with no card due, only the one back in 30 s: "1 card left"
+//   ?seed=rh-lists#/deck/bio/stats/young?days=7  AP Bio unit 4, every list's next step (§5.3): Young 9 (2 due now; a
+//                               10th set aside): "Practice 7 cards" and "2 of these are due now, so practice leaves them
+//                               out."; Mature 3, none due (/mature: "Practice 3 cards"); Learning 2 (one due, one back
+//                               in 30 s); Relearning 2 (due); New 3; Missed last time (/missed): the 4 Learning and
+//                               Relearning cards, "3 of these are due now." and "These come back in Review."
+//                               /young/practice for the round ("Practice, 7 left" / "Young cards").
+//   ?seed=rh-missed2#/deck/bio/stats/missed?days=7  Biology's 2 cards answered Again 5 and 4 minutes ago, both due
+//                               (R-H pass 2, D196(4)): "These come back in Review." and "Both are due now."
+//   ?seed=rh-missed1#/deck/bio/stats/missed?days=7  the same with one card: "It comes back in Review." / "It's due now."
+//   Progress (§5.4): ?seed=history#/progress ("Where your cards are now" with 4 decks), ?seed=stages5#/progress.
 //   ?seed=v1#/                  a real version 1 database (3 decks, 30 cards, 120 reviews, a test, a goal),
 //                               written with plain IndexedDB before the app opens it, so the open runs the real
 //                               upgrade. The version 1 records are kept in sessionStorage 'nigiri:v1-fixture'
@@ -917,6 +934,82 @@ export async function seedFromUrl(db: NigiriDb, s: Scheduler): Promise<void> {
         hadToday: false,
         startUnstudied: [],
       };
+      break;
+    }
+    case 'rh-add':
+    case 'rh-add-long': {
+      // R-H §5.1: an empty deck for Add card's route to review.
+      w.deck('bio', name === 'rh-add' ? 'Biology' : LONG_80, 'green', 1 * D);
+      break;
+    }
+    case 'rh-continue-wait':
+    case 'rh-continue-waitonly': {
+      // R-H §5.2: a Biology session that began up to 10 minutes ago (never before midnight). A and B rated Good, C rated
+      // Again 30 s ago (back in 30 s); rh-continue-wait has a fourth card, new and due, and Chemistry's 2 new cards.
+      const bio = w.deck('bio', 'Biology', 'green', 3 * D);
+      const made = BIO.slice(0, name === 'rh-continue-wait' ? 4 : 3).map((c, i) => w.card(bio, c, 2 * D - i * 1000));
+      if (name === 'rh-continue-wait') {
+        const chem = w.deck('chem', 'Chemistry', 'yellow', 2 * D);
+        CHEM.forEach((c, i) => w.card(chem, c, 1 * D - i * 1000));
+      }
+      const xpBefore = xpOf(w.cards, w.reviews, w.notes);
+      const sinceMidnight = now - startOfLocalDay(new Date(now)).getTime();
+      const span = Math.max(45_000, Math.min(10 * 60_000, sinceMidnight - 1000));
+      w.rate(made[0], Rating.Good, Math.round(span * 0.8));
+      w.rate(made[1], Rating.Good, Math.round(span * 0.6));
+      w.rate(made[2], Rating.Again, 30_000);
+      session = {
+        v: 1,
+        scope: bio.id,
+        early: false,
+        startedAt: now - span,
+        dayKey: localDayKey(new Date(now)),
+        current: null,
+        skipped: [],
+        startXp: xpBefore,
+        startGoal: null,
+        hadToday: false,
+        startUnstudied: [],
+      };
+      break;
+    }
+    case 'rh-lists': {
+      // R-H §5.3: AP Bio unit 4 with every list's next step (see the top of this file).
+      const bio = w.deck('bio', 'AP Bio unit 4', 'green', 60 * D);
+      const more: [string, string][] = [
+        ['Pyruvate', 'What glycolysis splits glucose into'],
+        ['Aerobic respiration', 'Making ATP with oxygen'],
+        ['Thylakoid', 'A membrane sac in the chloroplast'],
+        ['Rubisco', 'The enzyme that fixes CO2'],
+        ['Calvin cycle', 'Builds sugar from CO2 in the stroma'],
+        ['Stroma', 'The fluid around the thylakoids'],
+        ['Photosystem II', 'Splits water and starts the light reactions'],
+        ['Chlorophyll', 'The pigment that absorbs red and blue light'],
+      ];
+      // Young: a first Good waits about 4.8 days, so 5 days ago is due now and 1 day ago isn't.
+      BIO.slice(0, 9).forEach((c, i) => w.card(bio, c, 30 * D - i * 1000, good(i < 2 ? 5 * D : 1 * D)));
+      const aside = w.card(bio, BIO[9], 30 * D - 9000, good(1 * D));
+      w.mark(aside, { suspendedAt: new Date(now - D), flaggedAt: null, suspendedSpans: [] });
+      more.slice(0, 3).forEach((c, i) => w.cardMature(bio, c, 30 * D - i * H));
+      w.card(bio, BIO[10], 10 * D, [{ grade: Rating.Again, ago: 5 * 60_000 }]);
+      w.card(bio, BIO[11], 10 * D, [{ grade: Rating.Again, ago: 30_000 }]);
+      w.card(bio, more[3], 40 * D, [
+        { grade: Rating.Good, ago: 20 * D },
+        { grade: Rating.Again, ago: 4 * 60_000 },
+      ]);
+      w.card(bio, more[4], 40 * D, [
+        { grade: Rating.Good, ago: 25 * D },
+        { grade: Rating.Again, ago: 3 * 60_000 },
+      ]);
+      more.slice(5).forEach((c, i) => w.card(bio, c, 2 * D - i * 1000));
+      break;
+    }
+    case 'rh-missed2':
+    case 'rh-missed1': {
+      // R-H pass 2 (D196(4)): a Missed last time list of two cards (or one), each due again a minute after its Again.
+      const bio = w.deck('bio', 'Biology', 'green', 10 * D);
+      w.card(bio, BIO[0], 5 * D, [{ grade: Rating.Again, ago: 5 * 60_000 }]);
+      if (name === 'rh-missed2') w.card(bio, BIO[1], 5 * D, [{ grade: Rating.Again, ago: 4 * 60_000 }]);
       break;
     }
     case 'deckdelete':

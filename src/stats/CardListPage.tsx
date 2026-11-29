@@ -4,20 +4,27 @@
 // aside in the deck page's order, Missed most recent Again first, Due now in Review's order (with the page's one
 // filled button, Review N cards). The list comes from the parent's single read (Due now from the live snapshot), so
 // it is always exactly as long as the count that opened it. Read-only, apart from the edit sheet's own saves.
+// R-H §5.3 (D193): each list leads to its next step, inside the result, before "Tap one to edit it": Young and Mature
+// offer a practice round of their cards that aren't due now (the deck page's ruled row, with its sub-line); Missed,
+// Learning, Relearning and New say they come back in Review; any list with cards due says how many and links to Review.
+// R-H pass 2 (D196): "Tap one to edit it" sits with the cards it's about; a list waits (StatsBusy) for the live due
+// read, so the lines above the cards don't push them down on a direct load; the practice row's name is its label.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { Chevron } from '../components/Icons';
 import { StageSwatch } from '../components/StageBadge';
 import { deckStyle } from '../components/deckStyle';
 import { blanksOf, isClozeSlot, numberOf } from '../lib/cloze';
 import { cards as cardsText } from '../lib/copy';
 import type { Card, Note } from '../lib/db';
 import { cardsOfNote, faceOf, type NoteRow } from '../lib/notes';
+import { isPracticeGroup, practicePool } from '../lib/practice';
 import { STAGE_WORD, stageOf } from '../lib/stages';
 import { CardRow } from '../screens/CardRow';
 import { EditSheet, type EditResult } from '../screens/EditSheet';
 import { useArrivalFocus } from '../screens/useArrivalFocus';
 import { useTitle } from '../screens/useTitle';
-import { LIST_TITLE, daysOf, groupOfSlug, listCount, listMeaning, type ListGroup } from './copy';
+import { LIST_TITLE, comeBackLine, daysOf, dueLine, groupOfSlug, listCount, listMeaning, practiceRowLabel, practiceSub, slugOf, type ListGroup } from './copy';
 import { MissedDisc } from './MissedDisc';
 import { StatsBusy, StatsCover } from './StatsFrame';
 import { DeletedBody, FailedBody } from './StatsPage';
@@ -69,6 +76,9 @@ export function CardListPage({ ctx }: { ctx: StatsContext }) {
     });
   }, [group, read, due, snap]);
 
+  // R-H §5.3: the deck page's due cards, from the live snapshot (null until it's read).
+  const dueIds = useMemo(() => (due ? new Set(due.map((c) => c.id)) : null), [due]);
+
   useArrivalFocus(heading, rows !== null || deleted);
 
   // CR-13 m6 (as the deck page): focus moves in the commit that removes `inert`, back to the row or to the h1.
@@ -116,17 +126,54 @@ export function CardListPage({ ctx }: { ctx: StatsContext }) {
   let body;
   if (deleted) body = <DeletedBody />;
   else if (read.status === 'failed') body = <FailedBody onRetry={ctx.retry} />;
-  else if (!rows) body = <StatsBusy />;
+  // D196(14) (CR-H1 M4): a list also waits for the live due cards, so its next step arrives with the cards, not after.
+  else if (!rows || dueIds === null) body = <StatsBusy />;
   else {
     const mixed = MIXED.has(group);
+    // R-H §5.3: this list's cards due now (Due now has its own button), the practice pool (Young and Mature: the
+    // list's cards not due now, practicePool, as the round works it out) and the come-back line. Shown once the live
+    // due cards are read, so a number never changes under the reader.
+    const dueHere = dueIds && group !== 'due' ? rows.filter((r) => dueIds.has(r.card.id)).length : 0;
+    const practise = isPracticeGroup(group) ? group : null;
+    const pool = practise && dueIds && read.status === 'ok' ? practicePool(practise, read.history.cards, dueIds).length : 0;
+    const back = rows.length > 0 ? comeBackLine(group, rows.length) : null;
     // The app's element rules (p, ul: margin 0) beat Tailwind's layers, so the spacing is the column's gap.
     body = (
       <div className="tw:mt-5 tw:flex tw:flex-col tw:gap-5">
         <div className="tw:flex tw:flex-col tw:gap-1">
           <p className="t-secondary tw:text-pretty tw:[overflow-wrap:anywhere]">
-            {listCount(rows.length, name)} {listMeaning(group)}
+            {listCount(rows.length, name)} {listMeaning(group, rows.length)}
           </p>
-          {rows.length > 0 && <p className="t-secondary tw:text-pretty">Tap one to edit it</p>}
+          {back && <p className="list-line">{back}</p>}
+          {(pool > 0 || dueHere > 0) && (
+            <div className="tw:my-2 tw:flex tw:flex-col tw:gap-3">
+              {practise && pool > 0 && (
+                // D196(13): the link's name is its label ("Practice 7 cards"); the sub-line is its description.
+                <Link
+                  className="row-link list-practice"
+                  to={`/deck/${deckId}/stats/${slugOf(practise)}/practice?days=${days}`}
+                  aria-labelledby="list-practice-label"
+                  aria-describedby="list-practice-sub"
+                >
+                  <span className="row-text">
+                    <span id="list-practice-label">{practiceRowLabel(pool)}</span>{' '}
+                    <span className="row-sub" id="list-practice-sub">
+                      {practiceSub(pool)}
+                    </span>
+                  </span>
+                  <Chevron />
+                </Link>
+              )}
+              {dueHere > 0 && (
+                <p className="due-line">
+                  <span>{dueLine(dueHere, rows.length, practise !== null)}</span>
+                  <Link className="btn-text" to={`/deck/${deckId}/review`} aria-label={`Review due cards in ${name}`}>
+                    Review due cards
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
         </div>
         {group === 'due' && rows.length > 0 && (
           <div className="deck-actions">
@@ -138,32 +185,37 @@ export function CardListPage({ ctx }: { ctx: StatsContext }) {
         {rows.length === 0 ? (
           <p className="tw:text-[17px]">No cards here right now.</p>
         ) : (
-          <ul className="card-list stats-list">
-            {/* D160 (amended): the rows render, and show focus, as the deck page's do: no content-visibility, whose
-                paint containment clipped the app's outside ring (offset 2px). */}
-            {rows.map(({ card, note, pool }) => {
-              if (!note) return null;
-              const face = faceOf(note, card.slot);
-              const stage = stageOf(card);
-              return (
-                <CardRow
-                  key={card.id}
-                  prompt={face.prompt}
-                  answer={face.answer}
-                  tags={slotTags(note, card)}
-                  lead={
-                    mixed ? (
-                      <span className="stage-pill">
-                        <StageSwatch stage={stage} />
-                        {STAGE_WORD[stage]}
-                      </span>
-                    ) : undefined
-                  }
-                  onOpen={(button) => open(note, pool, button)}
-                />
-              );
-            })}
-          </ul>
+          // D196(10): "Tap one to edit it" sits with the cards it's about, on every list (Due now too), the column's gap
+          // above it.
+          <div className="tw:flex tw:flex-col">
+            <p className="t-secondary tap-line tw:text-pretty">Tap one to edit it</p>
+            <ul className="card-list stats-list">
+              {/* D160 (amended): the rows render, and show focus, as the deck page's do: no content-visibility, whose
+                  paint containment clipped the app's outside ring (offset 2px). */}
+              {rows.map(({ card, note, pool }) => {
+                if (!note) return null;
+                const face = faceOf(note, card.slot);
+                const stage = stageOf(card);
+                return (
+                  <CardRow
+                    key={card.id}
+                    prompt={face.prompt}
+                    answer={face.answer}
+                    tags={slotTags(note, card)}
+                    lead={
+                      mixed ? (
+                        <span className="stage-pill">
+                          <StageSwatch stage={stage} />
+                          {STAGE_WORD[stage]}
+                        </span>
+                      ) : undefined
+                    }
+                    onOpen={(button) => open(note, pool, button)}
+                  />
+                );
+              })}
+            </ul>
+          </div>
         )}
       </div>
     );

@@ -5,10 +5,10 @@ import { format } from 'date-fns';
 import { Link } from 'react-router';
 import { cards, plural, NBSP } from '../lib/copy';
 import type { Deck } from '../lib/db';
+import { stageParts } from '../lib/deckRows';
 import { goalLabel } from '../lib/onboarding';
 import { daysStudiedIn, heatStep, lastDays, streakOf, stripDays } from '../lib/progress';
-import { STAGE_ORDER, stageLine, stageTotal, type StageCounts } from '../lib/stages';
-import { withAside } from '../lib/testCopy';
+import { STAGE_ORDER, stageTotal, type StageCounts } from '../lib/stages';
 import { RANKS, levelLine, levelOf, nextLine, rankIndex, rankStart } from '../lib/xp';
 import { parseDayKey } from '../lib/time';
 import { Chevron } from './Icons';
@@ -276,22 +276,38 @@ export interface DeckRow {
  * (R-D1, D150), after the test day when a test is ahead: "Test Nov 18. 35 cards: 30 young, 5 new" (UI-CRIT-7 c,
  * D78). Only non-zero parts; it wraps. Set-aside cards aren't in the bar, so the line ends ", 1 set aside" (D133's
  * withAside) and its numbers add up to the card count. Today says the same words to screen readers only.
+ * R-H §5.4 (D194): `toStats` (Progress's "Where your cards are now") is the stage words without the test day, each
+ * row opening the deck's Stats, with no due column; `describedBy` names the tile's line that says where rows go.
  */
-export function DeckRows({ rows, stages: withStages = false }: { rows: readonly DeckRow[]; stages?: boolean }) {
+export function DeckRows({
+  rows,
+  stages: withStages = false,
+  toStats = false,
+  describedBy,
+}: {
+  rows: readonly DeckRow[];
+  stages?: boolean;
+  toStats?: boolean;
+  describedBy?: string;
+}) {
   return (
     <ul className="decks">
       {rows.map(({ deck, count, due, testDay, stages, aside }) => {
-        const spelled = withStages && count > 0;
-        const words = withAside(stageLine(stages), aside).replace(/^, /, '');
+        const spelled = (withStages || toStats) && count > 0;
+        const words = stageParts(stages, aside);
+        const day = testDay && !toStats ? `${testDay}. ` : '';
         return (
           <li key={deck.id}>
-            <Link className="deck" to={`/deck/${deck.id}`} style={deckStyle(deck.colour)}>
+            <Link
+              className={toStats ? 'deck no-due' : 'deck'}
+              to={toStats ? `/deck/${deck.id}/stats` : `/deck/${deck.id}`}
+              style={deckStyle(deck.colour)}
+              aria-describedby={describedBy}
+            >
               <span className="swatch" aria-hidden="true" />
               <span>
                 <span className="name">{deck.name}</span>{' '}
-                <span className="sub">
-                  {spelled ? `${testDay ? `${testDay}. ` : ''}${cards(count)}: ${words}` : (testDay ?? (count === 0 ? 'No cards yet' : cards(count)))}
-                </span>
+                <span className="sub">{spelled ? `${day}${cards(count)}: ${words}` : (testDay ?? (count === 0 ? 'No cards yet' : cards(count)))}</span>
                 {count > 0 && (
                   <>
                     <StageMeter counts={stages} size="row" />
@@ -299,7 +315,7 @@ export function DeckRows({ rows, stages: withStages = false }: { rows: readonly 
                   </>
                 )}
               </span>
-              <span className={due > 0 ? 'due' : 'due is-none'}>{due > 0 ? `${due}\u00A0due` : ''}</span>
+              {!toStats && <span className={due > 0 ? 'due' : 'due is-none'}>{due > 0 ? `${due}\u00A0due` : ''}</span>}
               <Chevron />
             </Link>
           </li>

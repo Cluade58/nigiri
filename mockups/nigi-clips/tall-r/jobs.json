@@ -1,0 +1,5 @@
+{
+ "note": "Tall (9:16) regeneration of shots 4 and 5, 2026-11-28, main conversation. Start/end frames in mockups/nigi-refs/tall-r/ (s4-start/s4-end = tall60 shot-4 first/last frames; s5-end = tall60 shot-5 last frame shifted up 92 px so Nigi stays at shot 4's height). Seedance 2.5, omni_reference, 720p, high bitrate, no audio. Character sheet media 08151176-086c-4077-8a30-5ffa35ce7f37.",
+ "media": {"s4-start": "1c628063-ac4e-4148-9262-f040682bdc9e", "s4-end": "3068708a-5725-462a-846b-3e6a4946946c", "s5-end": "be72142f-ce68-4cf3-9033-1be7f0798b10"},
+ "jobs": {"41": "43645234-310b-4797-8234-da8524e64745", "42": "b8b53ea7-fd9d-4d71-9c04-f0866ec4abd1", "51": "373c67cc-353e-4aef-9d57-c94120fd496b", "52": "6d70b12a-8e6b-4062-826f-71178704436c"}
+}

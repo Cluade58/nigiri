@@ -1,0 +1,1 @@
+R-G new shot 1 ready (2026-11-29): s1-forget/wide-shot-1.mp4 (1920x1080, 60 fps, 5 s) and s1-forget/tall-shot-1.mp4 (1080x1920, 60 fps, 5 s). Pre-aligned to the drawn composition, so no FIT. They replace wide/shot-1 and tall60/shot-1. Details and measured beats: s1-forget/README.md.

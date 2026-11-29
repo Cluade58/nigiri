@@ -1,6 +1,7 @@
 // Streaks, the study calendar and the totals (D66, D67). Everything is counted from saved reviews and
 // cards: nothing new is stored, so Restore and Export carry it all. Days are the phone's local calendar
 // days (D58). Pure: every function takes `now`; none reads the clock.
+import { NBSP, plural } from './copy';
 import type { Card, Review } from './db';
 import { addDaysToKey, daysBetweenKeys, localDayKey, parseDayKey } from './time';
 
@@ -137,6 +138,34 @@ export function stripDays(perDay: ReadonlyMap<string, number>, now: Date): { key
 /** How many of the last `n` local days (today included) had a review. */
 export function daysStudiedIn(perDay: ReadonlyMap<string, number>, now: Date, n: number): number {
   return lastDays(perDay, now, n).filter((d) => d.count > 0).length;
+}
+
+/**
+ * The first day studied, up to today (a day after today, from a clock set back, doesn't count): the day calendarLine
+ * counts from. Null: none yet. (D197: the days before it are drawn as ordinary empty days, as a contribution graph.)
+ */
+export function firstStudiedDay(perDay: ReadonlyMap<string, number>, now: Date): string | null {
+  const today = localDayKey(now);
+  let first: string | null = null;
+  for (const [key, n] of perDay) if (n > 0 && key <= today && (first === null || key < first)) first = key;
+  return first;
+}
+
+/**
+ * R-H §5.4 (D194, LS-H1 Q4): the line under Days studied. Days count only from the first day studied (days before it
+ * aren't absence, E4), up to the `shown` days the grid shows (today last): "Studied on 40 of the last 56 days.", the
+ * same on a phone and a laptop once both grids reach back to that first day. Under 7 days since the first: "Studied on
+ * 3 days so far." Null when no day inside the grid was studied (the grid's empty line shows instead).
+ */
+export function calendarLine(perDay: ReadonlyMap<string, number>, now: Date, shown: number): string | null {
+  const today = localDayKey(now);
+  const first = firstStudiedDay(perDay, now);
+  if (first === null) return null;
+  const since = daysBetweenKeys(first, today);
+  if (since < 7) return `Studied on ${plural(daysStudiedIn(perDay, now, since + 1), 'day')} so far.`;
+  const span = Math.min(shown, since + 1);
+  const studied = daysStudiedIn(perDay, now, span);
+  return studied > 0 ? `Studied on ${studied} of the last ${span}${NBSP}days.` : null;
 }
 
 /** The study calendar's colour step for a day (plan §6): 0 none, 1 for 1–9, 2 for 10–29, 3 for 30+. */

@@ -1,0 +1,1 @@
+R-G music ready (2026-11-29): nigi-audio/music.m4a (AAC-LC 96 kbps, 60.03 s, 720 KB, -17.5 LUFS integrated, -1.4 dBTP). Master: raw/music-take1.mp3. Details: nigi-audio/README.md.

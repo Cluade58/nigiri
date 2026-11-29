@@ -2,6 +2,12 @@
 
 _Written 2026-11-07. How Nigiri gets from this folder onto phones. The decisions here are also in [product-brief.md](product-brief.md)._
 
+> **Status, 2026-11-29 (chief, D184):**
+> - **Hosting moved to Cloudflare on 2026-11-09.** That change is commit 5bfddd1: `wrangler.jsonc` and `npm run deploy`.
+> - **That day's build is still live, unannounced,** at `https://nigiri.study-app-design.workers.dev/nigiri/`.
+> - **Out of date below:** the GitHub Pages address, the "How to publish" steps and "Undecided: Nothing".
+> - **The permanent address is the user's open choice:** own domain or the free workers.dev address ([next-plan.md](mockups/next-plan.md), step 2). This file gets rewritten for it then, with the release checks in D185.
+
 ## The short version
 
 Nigiri is a website that installs to the home screen. GitHub stores the code and rebuilds the app on every push. GitHub Pages hands out the files. Each phone runs the app and keeps its own cards. There's no app server, no cloud database and no Docker. The one exception arrives in step 4: a small reminder sender on Cloudflare, which knows only when each phone wants a reminder, never anything about cards ([Reminders](#reminders-step-4)).

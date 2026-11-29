@@ -19,7 +19,7 @@ import { ALL_DECKS, clearSession, continueOf, peekSession } from '../lib/session
 import { notesTodayOf, type Snapshot } from '../lib/snapshot';
 import { asideNote, fitLine, planLine, studiedLine, whenLine, withAside } from '../lib/testCopy';
 import { fitWithAside, tallyByDeck, testApplies } from '../lib/testMode';
-import { continueLine, minutesLine, nextDueAt, nextDueLine, orderDecks, showWelcomeBack, todayTitle } from '../lib/today';
+import { continueParts, minutesLine, nextDueAt, nextDueLine, orderDecks, showWelcomeBack, studyCount, todayTitle } from '../lib/today';
 import { xpOf } from '../lib/xp';
 import { NigiPose } from '../components/Nigi';
 import { arrivingFromOnboarding, markMetNigi, markWavedDay, nigiToday, readMetNigi, readWavedDay, takeTodayHeadingFocus, xpToday } from '../lib/onboarding';
@@ -118,6 +118,18 @@ function StudyNigi({ pose, wave }: { pose: 'calm' | 'wave' | 'sleepy'; wave: boo
   );
 }
 
+/**
+ * D196(11): Continue's line, its second sentence kept whole on its line ("Under a minute, with a short wait."), so a
+ * line that wraps at 390px breaks at the sentence boundary.
+ */
+function ContinueLine({ parts: [done, time] }: { parts: readonly [string, string] }) {
+  return (
+    <>
+      {done} <span className="keep-line">{time}</span>
+    </>
+  );
+}
+
 function AddCardButton({ filled }: { filled: boolean }) {
   return (
     <Link className={filled ? 'btn btn-primary btn-wide is-add' : 'btn btn-secondary btn-wide'} to="/add">
@@ -168,6 +180,9 @@ export function Today() {
   // m4: Study doesn't wait on the full review history; Streak and Goal + rank appear when it arrives.
   if (!view) return <div className="booting" aria-busy="true" />;
   const { state } = view;
+  // R-H §5.2 (D192): while Continue is offered, Study's one number is the session's "N left" (Review's header on
+  // arrival); otherwise the cards due now. Display only: continueOf alone decides when Continue shows.
+  const count = studyCount(view.dueCount, cont);
   const first = state === 'first';
   const hasTests = view.tests.length > 0 && view.fit !== null;
   // The You stack is drawn only when it holds a tile (D164).
@@ -180,7 +195,9 @@ export function Today() {
     welcome: view.welcome,
     decks: snap?.decks.length ?? 0,
     cards: snap?.cards.length ?? 0,
-    dueCount: view.dueCount,
+    // D196(2) (LS-H2 F1, D92): while Continue is offered Nigi counts the session's cards left, as the Study tile does,
+    // so "All done for today" never sits above "1 card left".
+    dueCount: cont ? cont.left : view.dueCount,
     goal,
     todayXp: today ?? 0,
     hour: now.getHours(),
@@ -251,18 +268,19 @@ export function Today() {
                 <>
                   {/* R-E §3: the count and its button, side by side on a wide Study tile when they fit, else stacked. */}
                   <div className="study-band">
-                    {view.dueCount > 0 && (
-                      <p className="due-focus">
-                        <span className="num">{view.dueCount}</span> {view.dueCount === 1 ? 'card due' : 'cards due'}
+                    {count && (
+                      <p className="due-focus" id="study-count">
+                        <span className="num">{count.n}</span> {count.words}
                       </p>
                     )}
                     <div className="study-row">
                       {cont ? (
-                        // "Continue Biology": only the name truncates, on one line; the full name stays in the DOM.
+                        // "Continue Biology": only the name truncates, on one line; the full name stays in the DOM. D196(6)
+                        // (CR-H1 M3): its description starts with Study's number ("2 cards left"), which its name doesn't say.
                         <Link
                           className="btn btn-primary btn-wide continue-btn"
                           to={cont.scope === ALL_DECKS ? '/review' : `/deck/${cont.scope}/review`}
-                          aria-describedby="lead-note"
+                          aria-describedby={count ? 'study-count lead-note' : 'lead-note'}
                         >
                           <span>Continue</span> <span className="name">{cont.deckName ?? 'review'}</span>
                         </Link>
@@ -274,7 +292,7 @@ export function Today() {
                     </div>
                   </div>
                   <p className="t-secondary lead-note" id="lead-note">
-                    {cont ? continueLine(cont.reviewed, cont.left) : view.minutes}
+                    {cont ? <ContinueLine parts={continueParts(cont.reviewed, cont.left, cont.waiting)} /> : view.minutes}
                     <br />
                     Every rating saves, so you can stop anytime.
                   </p>

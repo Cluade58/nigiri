@@ -1,0 +1,7 @@
+{
+ "note": "R-G new shot 1 (forgetting), 2026-11-29, main conversation. Seedance 2.5 omni_reference 720p high bitrate, no audio, 5 s. Character sheet 08151176-086c-4077-8a30-5ffa35ce7f37.",
+ "media": {"wide-start": "70c15e9e-eea1-417e-9729-a8f16ccf947b", "wide-end": "2ac99437-9da8-47c4-a4ab-90bff7d8c73c", "wide-mid": "1c25513f-05aa-47c1-996e-5ab600fa716f", "tall-start": "973cd6b4-48e5-4d59-9197-42eaf14f50c7", "tall-end": "f40954a9-60cb-4f70-8eb1-4f34e816723e", "tall-mid": "a46e3df3-1dd6-4de0-9999-0f33a68a62af"},
+ "jobs": {"wide-take1": "181701bb-eeef-4ddf-9f35-1d7135e87f4f", "wide-take2 (chosen)": "c1feee8a-a24f-4a9e-ba73-75c6e4908bac", "tall-take1 (chosen)": "b10190b6-9153-4ca6-9821-556afbf13bfa", "tall-take2": "727e8243-a79b-42b6-8ba0-3965daf08c36"},
+ "upscale": {"wide": "9769f7be-aa68-4ee5-8ffd-b627243654fd", "tall": "cfcef5e3-24cc-436c-95fc-b6f06cdd2398"},
+ "music": {"elevenlabs_music_v2_5": "2c666cda-33bb-47d7-b2bd-177bcf4d7585"}
+}

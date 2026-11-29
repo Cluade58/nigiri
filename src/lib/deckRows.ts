@@ -5,8 +5,8 @@
 import type { Card } from './db';
 import { activeCards, computeDue, type DueInput, type DueOptions, type DueResult } from './queue';
 import { notesTodayOf, type Snapshot } from './snapshot';
-import { stageCounts } from './stages';
-import { shortWhen } from './testCopy';
+import { stageCounts, stageLine, type StageCounts } from './stages';
+import { shortWhen, withAside } from './testCopy';
 import { testApplies } from './testMode';
 import { orderDecks } from './today';
 
@@ -50,4 +50,33 @@ export function deckDueInput(snap: Snapshot, deckId: string, now: Date): DueInpu
 /** R6: the deck's due cards in session order (`.due`), the deck page's computeDue over deckDueInput. */
 export function deckDue(snap: Snapshot, deckId: string, now: Date, options?: DueOptions): DueResult {
   return computeDue(deckDueInput(snap, deckId, now), options);
+}
+
+/**
+ * The words after a deck's card count (R-D1, D150): "3 mature, 3 young, 2 learning, 1 relearning, 3 new", in the bar's
+ * order, zero parts left out, then ", 1 set aside" (D133: in words only, never in the bar). Every card set aside:
+ * "3 set aside". The Decks tab and Progress's "Where your cards are now" both say it.
+ */
+export function stageParts(stages: StageCounts, aside: number): string {
+  return withAside(stageLine(stages), aside).replace(/^, /, '');
+}
+
+const NO_DUE: ReadonlyMap<string, number> = new Map();
+
+/**
+ * R-H §5.4 (D194): Progress's "Where your cards are now": each deck that has cards, in orderDecks' order, with its stage
+ * and set-aside counts exactly as the Decks tab has them (deckRowsOf). No due count is worked out or shown here.
+ */
+export function stageRowsOf(snap: Snapshot, now: Date) {
+  return deckRowsOf(snap, now, NO_DUE).filter((r) => r.count > 0);
+}
+
+/**
+ * R-H §5.1 (D192, LS-H1 Q2): Add card's "Review N cards", the deck page's due count (deckDue) at the later of the
+ * minute tick and the last save on this visit. A save is stamped with the moment of the tap, so a card saved after the
+ * tick is due from its save time, which the tick alone would miss.
+ */
+export function dueAfterSave(snap: Snapshot, deckId: string, tick: Date, lastSaveAt: Date): number {
+  const now = lastSaveAt.getTime() > tick.getTime() ? lastSaveAt : tick;
+  return deckDue(snap, deckId, now).due.length;
 }

@@ -13,7 +13,7 @@ _Rewritten 2026-11-07 after the scope reset. The earlier research-heavy version 
 ## Decided
 
 - **Name:** Nigiri.
-- **Platform:** a phone web app on the home screen, hosted on GitHub Pages. **It also works on a laptop (your decision, 2026-11-08: "Bento Today + desktop", D49):** Today becomes a grid of tiles that widens on desktop, and every other screen sits in a centred column. Phones stay the main device.
+- **Platform:** a phone web app on the home screen, hosted on Cloudflare since 2026-11-09 (an assets-only Worker; the permanent address is the user's open choice, D184; GitHub Pages is no longer used). **It also works on a laptop (your decision, 2026-11-08: "Bento Today + desktop", D49):** Today becomes a grid of tiles that widens on desktop, and every other screen sits in a centred column. Phones stay the main device.
 - **Web address:** `https://cluade58.github.io/nigiri/`, the free GitHub address, with no domain of your own (decided 2026-11-07). Keep it fixed once anyone installs, because changing it breaks their home-screen icon and leaves their cards behind ([publishing.md](publishing.md)).
 - **Friends get the link after step 2** (export and restore), so their cards can be backed up from day one (decided 2026-11-07 by chief-officer; [publishing.md](publishing.md)).
 - **Updates:** silent. A phone picks up the new version the next time the app opens, and nobody reinstalls. After an update, a short "What's new" note shows once on home ([spec §6](product-spec.md)).
@@ -91,7 +91,7 @@ _Rewritten 2026-11-07 after the scope reset. The earlier research-heavy version 
   - Helpers for checking code, never shipped to phones (added 2026-11-08): `@types/react` 19.3.0 and `@types/react-dom` 19.3.0 (TypeScript needs them for React), `fake-indexeddb` 6.2.7 (tests saving without a browser)
   - Lint, never shipped to phones (D55, installed 2026-11-08): `eslint` 10.14.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.72.1, `eslint-plugin-react-hooks` 7.1.1, `globals` 17.14.0
   - Screenshots: `puppeteer` (from before the build, still a `^25.16.0` range in package.json; 25.16.0 installed)
-  - GitHub Pages, from the `Cluade58/nigiri` repository (renamed from `study-app-design` on 2026-11-07; public, so Pages is free)
+  - Hosting: Cloudflare, an assets-only Worker named `nigiri`, deployed with `wrangler` 4.158.0 (dev only) through `npm run deploy` (the user's choice, 2026-11-09; D184). Code on GitHub in the public `Cluade58/nigiri` repository (renamed from `study-app-design` on 2026-11-07).
 
 ## Undecided
 

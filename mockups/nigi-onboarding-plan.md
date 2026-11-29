@@ -2,6 +2,8 @@
 
 Planning and asset preparation only. Nothing is built, installed, generated or committed. Mockup: [nigi-onboarding.html](nigi-onboarding.html) (`?sheet=intro` the intro storyboard, `?` the onboarding sheet, `?sheet=moments` the everyday moments; one screen at phone size with `?intro=1…5`, `?screen=goal|subjects|hold`; `&theme=mist|cream|midnight`). Shot list: [nigi-intro-shots.json](nigi-intro-shots.json). Reference frames: [nigi-refs/](nigi-refs/). Decisions D87–D95 (first version) and **D96–D104 (this revision)** in [PROJECT-STATE.md](../PROJECT-STATE.md).
 
+> **Superseded in part on 2026-11-28 (R-F, D166–D169):** the intro is now one full-screen story that plays by itself and ends with one button, "I want to learn"; the goal and subjects steps and the hold finale are gone from onboarding. [r-f-plan.md](r-f-plan.md) wins over this file wherever they differ.
+
 ## Build changes (2026-11-26, after the clips; these win over anything below)
 
 The user said "lets go for the full onboarding version" and changed five things. Decisions D105–D112 in [PROJECT-STATE.md](../PROJECT-STATE.md).

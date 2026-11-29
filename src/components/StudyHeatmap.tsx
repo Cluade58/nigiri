@@ -1,6 +1,8 @@
 // Progress's "Days studied" heatmap (2026-11-26, the user: like a contribution graph, no new
 // dependencies). Columns are weeks, oldest left, this week right; rows are Monday to Sunday. As many
 // whole weeks as fit the tile (8 to 52). Counts come from cardsPerDay: nothing new is stored.
+// R-H §5.4 (D194): the line under it counts from the first day studied (calendarLine), so a phone and a laptop say
+// the same thing.
 // A grid you can walk with the arrow keys; each day says its date and count in words, and a tooltip
 // shows the same words on hover, tap (or a finger sliding across) and keyboard focus.
 import { format } from 'date-fns';
@@ -15,8 +17,8 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import { cards, NBSP } from '../lib/copy';
-import { calendarWeeks, heatStep, monthColumns, weeksThatFit, type CalendarCell } from '../lib/progress';
+import { cards } from '../lib/copy';
+import { calendarLine, calendarWeeks, heatStep, monthColumns, weeksThatFit, type CalendarCell } from '../lib/progress';
 import { dateOfKey } from './Tiles';
 
 /** Squares are at least CELL px when counting how many weeks fit, then grow to fill the width, up to CELL_MAX. */
@@ -66,7 +68,6 @@ export function StudyHeatmap({ perDay, now }: { perDay: ReadonlyMap<string, numb
   const weeks = useMemo(() => calendarWeeks(perDay, now, fit.weeks), [perDay, now, fit.weeks]);
   const past = useMemo(() => weeks.flat().filter((c) => !c.isFuture), [weeks]);
   const months = useMemo(() => monthColumns(weeks), [weeks]);
-  const studied = past.filter((c) => c.count > 0).length;
   const today = past[past.length - 1];
 
   // Roving focus: one day is in the Tab order (today, until you move); the arrow keys move from there.
@@ -207,7 +208,7 @@ export function StudyHeatmap({ perDay, now }: { perDay: ReadonlyMap<string, numb
       </div>
       <div className="heat-foot">
         <p className="t-secondary cal-line">
-          {studied > 0 ? `Studied on ${studied} of the last ${past.length}${NBSP}days.` : 'Days you review cards fill in here.'}
+          {calendarLine(perDay, now, past.length) ?? 'Days you review cards fill in here.'}
         </p>
         <div className="heat-legend" aria-hidden="true">
           <span>Less</span>

@@ -33,7 +33,16 @@
 // their height), the tip is hidden, and the button counts the blanks ("Save 3 cards"). A refused key leaves an ink
 // line in the zone's status line; a refused save a red one, with Front invalid and the bad blank selected. The row
 // in Added this time shows each blank as […] and is tagged "3 blanks". Basic is exactly as before.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react';
+// R-H (D192; mockups/r-h-plan.md §5.1): once the saved deck has cards due, "Review 3 cards" sits beside the saved line
+// (the duplicate line's pattern), outside its live region, so nothing new is announced. N is the deck page's count at
+// the later of the minute tick and the last save (dueAfterSave); it follows the live data (a delete in the edit
+// sheet updates or hides it) and is never 0. It leads to that deck's review and keeps the draft, as Paste a list does.
+// Focus scrolls 12px clear of the sticky zone's measured height (--zone-h), not a fixed 190px.
+// R-H pass 2 (D196): the row comes after Save card in the DOM, placed by CSS order (phones: the top of the zone), so Tab
+// follows the screen on desktop. The count is read and counted at one moment (the later of the tick and the save);
+// until that read has the new save, the row keeps what it showed at the tap, so it doesn't blink. A field that gains
+// focus while the zone is sticky scrolls clear of it, however focus got there.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -56,7 +65,8 @@ import { KEY_LINE, blanksOf, blanksTag, clozeRow, saveLine, type SaveRefusal } f
 import { EXTRA_HINT, FORMAT_HINT, GapText, plainMarks } from '../lib/marks';
 import { cardsOfNote, faceOf, type NoteRow } from '../lib/notes';
 import { orderDecks } from '../lib/today';
-import { loadXp } from '../lib/snapshot';
+import { dueAfterSave } from '../lib/deckRows';
+import { loadSnapshot, loadXp } from '../lib/snapshot';
 import { XP_PER_CARD, levelOf, rankIndex } from '../lib/xp';
 import { RankIcon } from '../components/RankIcon';
 import { NigiPose } from '../components/Nigi';
@@ -81,6 +91,12 @@ const CLOZE_BOX_LINE = "Blanks don't use Both directions or Type the answer.";
 const FIELD_SIZING = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
 
 type Side = 'front' | 'back';
+
+/** R-H §5.1: "Review N cards" beside the saved line: the deck it's about and N (never 0). */
+interface Route {
+  deckId: string;
+  n: number;
+}
 
 /**
  * One written card saved on this screen (a note and its cards). `edits` bumps when the edit sheet changed its
@@ -136,6 +152,12 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
   const typeRef = useRef<HTMLInputElement>(null);
   const holdTop = useHoldTop();
   const [status, setStatus] = useState<Status>({ kind: 'none' });
+  /**
+   * R-H §5.1 (D192): the last successful save on this visit: when it was stamped (the tap) and the cards it made.
+   * `seen` turns on once the live read below has those cards, so "Review N cards" never counts one save behind.
+   * `held` (D196(7)): the route shown at the tap, kept until then.
+   */
+  const [lastSave, setLastSave] = useState<{ at: Date; ids: readonly string[]; seen: boolean; held: Route | null } | null>(null);
   const [invalid, setInvalid] = useState<Side | null>(null);
   const [deckError, setDeckError] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -154,6 +176,53 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
   const [focusTick, setFocusTick] = useState(0);
   const zoneRef = useRef<HTMLDivElement>(null);
   useKeyboardOffset(zoneRef);
+
+  // R-H §5.1: focus scrolls 12px clear of the sticky zone (app.css's scroll-padding-bottom reads --zone-h, its height,
+  // kept here as the status row, its link or a wrapping format bar change it, as EditSheet keeps --save-h). When the
+  // zone grows while a field in the form has focus (a save's line and link appear after the tap), that field is
+  // scrolled clear again, only while the zone is sticky (phones, and a phone held sideways).
+  useLayoutEffect(() => {
+    const zone = zoneRef.current;
+    if (!zone) return;
+    const root = document.documentElement;
+    let last = -1;
+    const measure = () => {
+      const h = zone.offsetHeight;
+      if (h === last) return;
+      const grew = last >= 0 && h > last;
+      last = h;
+      root.style.setProperty('--zone-h', `${h}px`);
+      if (!grew || getComputedStyle(zone).position !== 'sticky') return;
+      const a = document.activeElement;
+      if (a instanceof HTMLTextAreaElement && a.closest('.compose')) a.scrollIntoView({ block: 'nearest' });
+    };
+    measure();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(zone);
+    return () => {
+      ro?.disconnect();
+      root.style.removeProperty('--zone-h');
+    };
+  }, []);
+
+  /**
+   * D196(8) (QA-H1 M3): while the zone is sticky, a Front, Back or Also accept field that gains focus (a tap, Tab, the
+   * keyboard's next key, the format bar) scrolls clear of it. The browser's own focus scroll leaves a field alone while
+   * any of it is on screen, even under the zone; this one keeps to the measured scroll padding (--zone-h + 12px).
+   */
+  function onComposeFocus(e: FocusEvent<HTMLFormElement>) {
+    const field = e.target;
+    const zone = zoneRef.current;
+    if (!(field instanceof HTMLTextAreaElement) || !zone || getComputedStyle(zone).position !== 'sticky') return;
+    // D197 (CR-H2 M1): only a field that reaches into the zone's band (its top less 12px), or one cut off at the top
+    // of the screen (a tap on the part that shows), scrolls. A field wholly above the screen is left alone: there a
+    // focus call with preventScroll (Front after an edit-sheet delete, while the student is down in Added this time)
+    // keeps the page where it is, and Tab's own focus scroll brings the field on screen.
+    const r = field.getBoundingClientRect();
+    const intoZone = r.bottom > zone.getBoundingClientRect().top - 12;
+    const cutAtTop = r.top < 0 && r.bottom > 0;
+    if (intoZone || cutAtTop) field.scrollIntoView?.({ block: 'nearest' });
+  }
 
   // R-B §3: the format bar acts on the last-focused field; its edits set the same state typing does.
   const setField = useCallback((field: Field, value: string) => (field === 'front' ? setFront(value) : setBack(value)), []);
@@ -222,6 +291,41 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
     };
   }, [db]);
   const xpNow = useLiveQuery(() => loadXp(db).then((r) => r.xp.total), [db]);
+  // R-H §5.1: after the first save, everything the deck page counts from, live (a failed read: no link, never a crash).
+  // D196(15), LS-H2 F3: read at the moment it counts, the later of the minute tick and the last save, and counted at
+  // that same moment (the read carries it).
+  const counting = lastSave !== null;
+  const tick = now.getTime();
+  const countAt = lastSave ? Math.max(tick, lastSave.at.getTime()) : tick;
+  const countRead = useLiveQuery(
+    () => (counting ? loadSnapshot(db, new Date(countAt)).then((snap) => ({ snap, at: countAt }), () => null) : null),
+    [db, counting, countAt],
+  );
+  // The first read with this save in it: made at or after its tap, holding the cards it made.
+  if (
+    lastSave &&
+    !lastSave.seen &&
+    countRead &&
+    countRead.at >= lastSave.at.getTime() &&
+    lastSave.ids.every((id) => countRead.snap.cards.some((c) => c.id === id))
+  ) {
+    setLastSave({ ...lastSave, seen: true });
+  }
+  const savedDeck = status.kind === 'saved' ? status.deckId : null;
+  const saveAt = lastSave?.seen ? lastSave.at : null;
+  const liveCount = useMemo(
+    () => (savedDeck && saveAt && countRead ? dueAfterSave(countRead.snap, savedDeck, new Date(countRead.at), saveAt) : 0),
+    [savedDeck, saveAt, countRead],
+  );
+  // D196(7) (CR-H1 M2, QA-H1 M2): until the read has the new save, the row keeps the route it showed at the tap (when
+  // it's about the same deck) and its 48px height, so nothing blinks between saves; once the read lands, the live count,
+  // which is never behind and never 0. A read that failed (null while counting) shows no link, as before.
+  const readFailed = counting && countRead === null;
+  const pending = lastSave !== null && !lastSave.seen;
+  const held = pending && !readFailed ? lastSave.held : null;
+  const route: Route | null =
+    savedDeck === null || readFailed ? null : pending ? (held?.deckId === savedDeck ? held : null) : liveCount > 0 ? { deckId: savedDeck, n: liveCount } : null;
+  const keepRow = savedDeck !== null && held !== null;
   const newRank =
     startXp !== null && xpNow !== undefined && rankIndex(levelOf(xpNow).rank) > rankIndex(levelOf(startXp).rank) ? levelOf(xpNow).rank : null;
 
@@ -403,7 +507,9 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
     const sentText = accept;
     const label = saveLabel;
     try {
-      const res = await addCard(db, scheduler, { deckId, ...sent }, new Date());
+      // Stamped at the tap: the cards are due from this moment (R-H §5.1 counts from it).
+      const savedAt = new Date();
+      const res = await addCard(db, scheduler, { deckId, ...sent }, savedAt);
       // Clear a side only if it still holds what was sent; anything changed during the save stays, in
       // full (CR-2 m1). The draft follows what's left (two empty sides clear it), under a new id.
       setFront((cur) => (cur === sent.front ? '' : cur));
@@ -415,6 +521,8 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
       setTipHidden(false);
       saves.current += 1;
       setStatus({ kind: 'saved', deckId: res.deck.id, deckName: res.deck.name, count: res.count, n: saves.current, made: res.cards.length });
+      // `route`: what the row showed when Save card was tapped (this tap's render).
+      setLastSave({ at: savedAt, ids: res.cards.map((c) => c.id), seen: false, held: route });
       // 'already' (a retry of a save that had committed, with the same text): the same card, unchanged.
       // A stored id with other text was saved as a new card under a new id (D139), so it's listed as new.
       setAdded((list) =>
@@ -561,7 +669,7 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
           </Link>
         </header>
 
-        <form className="compose grow" id="add-card-form" noValidate onSubmit={submit}>
+        <form className="compose grow" id="add-card-form" noValidate onSubmit={submit} onFocus={onComposeFocus}>
           {fromToday ? (
             <fieldset className={deckError ? 'field chips-field is-invalid' : 'field chips-field'} aria-describedby={deckError ? 'deck-error' : undefined}>
               <legend>Deck</legend>
@@ -736,18 +844,6 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
         </form>
 
         <div className="action-zone add-zone" ref={zoneRef}>
-          <p className={status.kind === 'error' ? 'status is-error' : status.kind === 'note' ? 'status is-note' : 'status'} role="status">
-            {status.kind === 'saved' && (
-              <>
-                {status.made > 1 ? `Saved ${cards(status.made)}.` : 'Saved.'} <span className="deck-name">{status.deckName}</span> has{' '}
-                <span className="mark" key={status.n}>
-                  {cards(status.count)}
-                </span>
-                .
-              </>
-            )}
-            {(status.kind === 'error' || status.kind === 'note') && status.text}
-          </p>
           <p className="sr-only" aria-live="polite">
             {newRank && added.length > 0 ? `New rank: ${newRank}.` : firstCard ? `Nigi says: ${FIRST_CARD_LINE}` : ''}
           </p>
@@ -755,6 +851,28 @@ export function AddCard({ deckId: fixedDeckId }: { deckId?: string }) {
           <button className="btn btn-primary" type="submit" form="add-card-form" disabled={saving} aria-keyshortcuts="Control+Enter Meta+Enter">
             {saveLabel}
           </button>
+          {/* R-H §5.1: the status line, and beside it (outside its live region) the route to this deck's review. After
+              Save card in the DOM, so Tab reaches it after Save card (D196(1)); app.css's `order` puts it at the top of
+              the zone on phones and across the top on a phone held sideways. */}
+          <div className={route || keepRow ? 'status-row has-link' : 'status-row'}>
+            <p className={status.kind === 'error' ? 'status is-error' : status.kind === 'note' ? 'status is-note' : 'status'} role="status">
+              {status.kind === 'saved' && (
+                <>
+                  {status.made > 1 ? `Saved ${cards(status.made)}.` : 'Saved.'} <span className="deck-name">{status.deckName}</span> has{' '}
+                  <span className="mark" key={status.n}>
+                    {cards(status.count)}
+                  </span>
+                  .
+                </>
+              )}
+              {(status.kind === 'error' || status.kind === 'note') && status.text}
+            </p>
+            {status.kind === 'saved' && route && (
+              <Link className="btn-text review-link" to={`/deck/${route.deckId}/review`} aria-label={`Review ${cards(route.n)} in ${status.deckName}`}>
+                Review {cards(route.n)}
+              </Link>
+            )}
+          </div>
         </div>
 
         {added.length > 0 && (

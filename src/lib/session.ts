@@ -6,7 +6,7 @@
 // or blocked (a private window): then there's simply no record. Supersedes D42 ("no resume state").
 import type { Card, Review } from './db';
 import type { GoalDay } from './onboarding';
-import { activeCards, computeDue, leftCount } from './queue';
+import { activeCards, computeDue, leftCount, returningSoon } from './queue';
 import { notesTodayOf, type Snapshot } from './snapshot';
 import { localDayKey } from './time';
 import type { XpParts } from './xp';
@@ -165,6 +165,8 @@ export interface ContinueInfo {
   reviewed: number;
   /** What Review's header says on arrival ("12 left"), counted with study-ahead off. */
   left: number;
+  /** R-H §5.2: how many of `left` come back within 90 s but aren't due yet (Today's "with a short wait"). Display only. */
+  waiting: number;
 }
 
 /**
@@ -181,8 +183,9 @@ export function continueOf(rec: SessionRecord | null, snap: Pick<Snapshot, 'deck
   const scoped: Card[] = activeCards(snap.cards.filter(inScope(rec.scope)));
   const { due } = computeDue({ cards: scoped, tests: snap.tests, firstReviewAt: snap.firstReviewAt, notesToday: notesTodayOf(snap, now), now });
   const rated = new Set(reviews.map((r) => r.cardId));
-  const left = leftCount(due, scoped, rated, now, new Set(rec.skipped));
+  const skipped = new Set(rec.skipped);
+  const left = leftCount(due, scoped, rated, now, skipped);
   if (left === 0) return null;
   // D136: a card rated Again and then Good is one card reviewed, as on Done.
-  return { scope: rec.scope, deckName: deck ? deck.name : null, reviewed: rated.size, left };
+  return { scope: rec.scope, deckName: deck ? deck.name : null, reviewed: rated.size, left, waiting: returningSoon(scoped, rated, now, skipped).length };
 }
